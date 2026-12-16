@@ -41,7 +41,7 @@ npm start
 ```sh
 repo=ghcr.io/supermarioyl/lianqiu-lake-royale
 helm upgrade --install lake "oci://$repo/charts/lianqiu-lake-royale" \
-  --version 0.0.0-dev.1.1 -n game --create-namespace --wait
+  --version 0.0.0-dev.1.2 -n game --create-namespace --wait
 kubectl -n game port-forward service/lake 4173:80
 ```
 

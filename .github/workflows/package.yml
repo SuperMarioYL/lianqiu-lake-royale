@@ -123,7 +123,14 @@ jobs:
       - name: Publish the OCI chart and compare the downloaded package
         shell: bash
         run: |
-          helm push dist/*.tgz "oci://$IMAGE/charts"
+          # Retry only when Helm cannot read the new manifest by digest to tag it.
+          registry="oci://$IMAGE/charts"
+          if ! helm push dist/*.tgz "$registry" 2>&1 | tee "$RUNNER_TEMP/helm-push.log"; then
+            grep -Eq 'failed to perform "Tag" on destination: sha256:[0-9a-f]{64}: not found$' "$RUNNER_TEMP/helm-push.log" || exit 1
+            echo "::warning::Chart manifest not yet readable, retrying the same package in 5 seconds"
+            sleep 5
+            helm push dist/*.tgz "$registry"
+          fi
           mkdir -p "$RUNNER_TEMP/chart"
           helm pull "oci://$IMAGE/$CHART" --version "$VERSION" --destination "$RUNNER_TEMP/chart"
           cmp dist/*.tgz "$RUNNER_TEMP"/chart/*.tgz
