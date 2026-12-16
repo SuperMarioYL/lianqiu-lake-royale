@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b1923" />
+    <title>练秋湖 · 精英 — 开放世界</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="hud.css" />
+    <link rel="stylesheet" href="live.css" />
+    <link rel="stylesheet" href="supplies.css" />
+    <link rel="preload" href="lakeside.webp" as="image" />
+    <script type="importmap">
+      {
+        "imports": {
+          "qrcode-generator": "/vendor/invite.js",
+          "three": "/vendor/build/three.module.js",
+          "three/addons/": "/vendor/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="view" tabindex="-1" aria-label="练秋湖三维世界"></canvas>
+    <div id="home">
+      <div id="keyart"></div>
+      <div id="topbar">
+        <button id="edit" data-panel="identity" aria-label="编辑昵称">
+          <img src="mark.svg" alt="" /><strong id="name"></strong><span data-icon="edit"></span>
+        </button>
+        <div class="tools">
+          <button id="sound" aria-label="关闭声音" title="关闭声音"></button>
+          <button id="screen" data-icon="expand" aria-label="全屏" title="全屏"></button>
+          <button data-panel="settings" data-icon="gear" aria-label="设置" title="设置"></button>
+        </div>
+      </div>
+      <main>
+        <header>
+          <h1>练秋湖<span>·</span><em>精英</em></h1>
+          <div id="latin"><i></i>LIANQIU LAKE <b>ELITE</b><i></i></div>
+        </header>
+        <button id="turnCharacter" title="左右拖动旋转，点击转身" aria-label="角色转身">
+          <canvas id="characterView" aria-hidden="true"></canvas>
+          <span data-icon="rotate"></span>
+        </button>
+        <fieldset id="picker" aria-labelledby="pickTitle">
+          <legend><span id="pickTitle">选择角色</span>
+            <button id="previewWalk" type="button" aria-pressed="false" title="原地试走，拖动模型可查看侧面">
+              <span data-icon="stride"></span><span id="walkAction">试走</span>
+            </button>
+          </legend>
+          <div id="characters"></div>
+        </fieldset>
+        <div id="launch">
+          <div id="mode">
+            <span data-icon="globe"></span><span id="worldLabel">开放世界</span><i></i>
+            <span id="entryMode">空降入场</span><i></i>
+            <button id="walkView" title="切换步行视角">
+              <span id="walkLabel"></span><span data-icon="swap"></span>
+            </button>
+          </div>
+          <div id="actions">
+            <button id="enter" class="primary">进入世界<span data-icon="go"></span></button>
+            <button data-panel="invite" class="sub"><span data-icon="add"></span>好友组队</button>
+          </div>
+        </div>
+      </main>
+      <footer>
+        <div class="status">
+          <i id="led"></i><span id="population">连接中</span><b></b><span id="clock"></span>
+        </div>
+        <div class="row">
+          <button id="visit"><span data-icon="eye"></span>园区看景</button>
+          <a href="/compare.html" class="compareLink"><span data-icon="photo"></span>实拍对照</a>
+          <button data-panel="supplies"><span data-icon="parcel"></span>补给图鉴</button>
+          <button data-panel="guide"><span data-icon="keys"></span>操作指南</button>
+        </div>
+      </footer>
+    </div>
+    <section id="loading" hidden>
+      <div>
+        <b>练秋湖 <em>· 精英</em></b>
+        <p id="loadingText"></p>
+        <progress max="100" value="0"></progress><button id="cancel" class="sub">返回大厅</button>
+      </div>
+    </section>
+    <section id="tour" hidden>
+      <div id="tourControls">
+        <button id="exitTour" class="sub">返回大厅</button>
+        <div class="conditions">
+          <button id="timeMode" title="切换光照">北京时间</button>
+          <button id="rainMode" title="切换天气">晴</button>
+        </div>
+        <button id="aerialMode" class="sub" title="切换全园俯瞰（M）">全园俯瞰</button>
+        <a href="/compare.html" class="measure" title="打开实拍对照和校准清单">实拍对照</a>
+        <div class="cameraTools">
+          <button
+            id="clearView"
+            data-icon="eye"
+            title="隐藏界面（H），点画面恢复"
+            aria-label="隐藏界面"
+            aria-pressed="false"
+          ></button>
+          <button id="photo" data-icon="photo" title="保存园区照片" aria-label="保存园区照片"></button>
+        </div>
+        <select id="viewSelect" aria-label="选择园区机位"></select>
+      </div>
+      <div id="survey" hidden>
+        <div id="districts"></div>
+        <div id="surveyTools">
+          <button id="zoomIn" aria-label="放大园区">+</button>
+          <button id="zoomOut" aria-label="缩小园区">−</button>
+          <button id="allCampus" aria-label="重置俯瞰" title="重置俯瞰" data-icon="expand"></button>
+          <button id="surveyNames" aria-pressed="true">标注</button>
+        </div>
+        <div id="surveyScale"></div>
+      </div>
+      <output id="meter"></output>
+      <div id="supplySelect" hidden>
+        <button id="showGround" aria-pressed="false">切换地面</button>
+        <div role="group" aria-label="选择补给型号">
+          <button data-inspect="">并排</button>
+          <button data-inspect="terminal"><span data-icon="terminal"></span>终端</button>
+          <button data-inspect="ascend"><span data-icon="ascend"></span>昇腾</button>
+          <button data-inspect="storage"><span data-icon="storage"></span>数存</button>
+        </div>
+      </div>
+      <div id="carLabel" hidden><b></b><small>拖动环视 · 滚轮缩放</small></div>
+      <nav>
+        <button id="back" aria-label="上一处" data-icon="go"></button>
+        <div><b id="viewname"></b><span id="viewindex"></span></div>
+        <button id="next" aria-label="下一处" data-icon="go"></button>
+      </nav>
+    </section>
+    <section id="hud" hidden>
+      <div class="shade"></div>
+      <div id="hurt"></div>
+      <div id="north">
+        <div id="headings"></div>
+        <b id="degree"></b>
+      </div>
+      <button id="radar" data-panel="atlas" aria-label="园区地图">
+        <canvas id="mini"></canvas><strong id="place"></strong><kbd>M</kbd>
+      </button>
+      <div id="hudtop">
+        <button data-panel="scores" id="scoreline">
+          <span data-icon="rank"></span><strong id="kda"></strong><kbd>Tab</kbd>
+        </button>
+        <button data-panel="invite" id="teamKey" title="好友小队（P）" aria-label="好友小队">
+          <span data-icon="add"></span><b id="teamCount"></b><kbd>P</kbd>
+        </button>
+        <button id="menu" data-icon="menu" data-panel="settings" aria-label="游戏菜单"></button>
+      </div>
+      <div id="net"></div>
+      <div id="feed"></div>
+      <div id="linkState" role="status" hidden></div>
+      <div id="leftRail">
+        <button id="raceKey" data-panel="challenges" aria-label="环湖挑战">
+          <span data-icon="flag"></span>
+          <span><b id="raceName">环湖挑战</b><small id="raceHint"></small></span>
+          <kbd>T</kbd>
+        </button>
+        <div id="teamStrip" hidden>
+          <button id="teamTag" data-panel="invite"></button>
+          <div id="teamPeers"></div>
+          <div id="teamButtons">
+            <button id="shareSpot" title="标记我的位置（G）">
+              <span data-icon="pin"></span>集合<kbd>G</kbd>
+            </button>
+            <button id="support" title="给队友使用医疗包（E）" hidden>支援<kbd>E</kbd></button>
+          </div>
+        </div>
+      </div>
+      <div id="courseRibbon" hidden>
+        <span id="turnArrow" data-icon="arrow"></span>
+        <div><strong id="gateName"></strong><small id="gateRange"></small></div>
+        <b id="stopwatch"></b>
+        <i id="gateProgress"></i>
+      </div>
+      <div id="checkpoint" hidden>
+        <small id="racePlace"></small><b id="gateResult"></b><span id="gateBonus"></span>
+      </div>
+      <div id="crewTags"></div>
+      <div id="reticle"><i></i><i></i><i></i><i></i></div>
+      <span id="impact"></span>
+      <div id="altimeter" hidden>
+        <i><b id="heightStrip"></b></i>
+        <div>
+          <small id="airStage"></small>
+          <div><strong id="agl"></strong> m</div>
+          <span id="sink"></span>
+        </div>
+      </div>
+      <div id="airHelp" hidden>
+        <div id="airInfo"></div>
+        <button id="airAction">
+          <kbd>空格</kbd><span id="airLabel"></span>
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+            aria-hidden="true"
+          >
+            <path d="m4 5 8 7 8-7M4 12l8 7 8-7" />
+          </svg>
+        </button>
+        <button id="airSync" hidden><kbd>B</kbd><span id="syncLabel"></span></button>
+        <div id="airControls"></div>
+      </div>
+      <div id="marker"></div>
+      <div id="notice"></div>
+      <div id="supplyToast" role="status" hidden>
+        <span id="supplyGlyph"></span>
+        <div><b id="supplyHeadline"></b><small id="supplyAward"></small></div>
+      </div>
+      <div id="callout"></div>
+      <button id="dashButton" hidden title="沿移动方向滑步（C）">
+        <span data-icon="go"></span><b id="dashLabel">滑步</b><kbd>C</kbd>
+      </button>
+      <div id="health">
+        <div>
+          <span data-icon="shield"></span><meter min="0" max="50" id="armorbar"></meter><b id="armor"></b
+          ><span id="backup" hidden title="数存备份 · 破盾时自动回补一次" aria-label="护盾备份一份"
+            ><span data-icon="storage"></span>备份</span
+          >
+        </div>
+        <div><span data-icon="heart"></span><meter min="0" max="100" id="hpbar"></meter><b id="hp"></b></div>
+        <small><span id="kits"></span><span id="boost"></span></small>
+      </div>
+      <div id="energy">
+        <small id="kit"></small>
+        <div><strong id="charge"></strong><span id="unit"></span></div>
+        <progress max="30" id="battery"></progress>
+      </div>
+      <div id="down" hidden>
+        <strong>正在重返园区</strong>
+        <div id="recap"></div>
+        <span></span>
+      </div>
+      <div id="hints"></div>
+      <div id="touch">
+        <div id="stick"><i></i></div>
+        <button id="touchfire" data-key="fire" data-icon="cross" aria-label="发射"></button>
+        <button id="touchfocus" data-key="focus">聚焦</button>
+        <button id="touchuse" data-key="interact">上车</button>
+        <button id="touchjump" data-key="jump">跳跃</button>
+        <button id="touchheal" data-key="heal">治疗</button>
+        <button id="touchload" data-key="recharge">回充</button>
+        <button id="touchview" data-key="view" data-icon="eye" aria-label="切换视角"></button>
+      </div>
+    </section>
+    <div id="overlay" hidden>
+      <section id="modal" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+        <header>
+          <h2 id="panelTitle"></h2>
+          <button id="close" data-icon="close" aria-label="关闭"></button>
+        </header>
+        <form id="identity" hidden>
+          <label for="nickname">玩家昵称</label
+          ><input id="nickname" maxlength="12" autocomplete="off" placeholder="输入昵称" required />
+          <p>可使用中文、字母、数字和下划线，最多 12 个字符。</p>
+          <button class="primary">保存</button>
+        </form>
+        <div id="settings" hidden>
+          <div class="options">
+            <label>画面质量</label>
+            <div class="seg">
+              <button data-q="low">流畅</button><button data-q="medium">均衡</button
+              ><button data-q="high">精细</button>
+            </div>
+            <label>天气效果</label><button id="rainSwitch" title="可选晴、雨后、小雨、时段变化"></button>
+            <label for="sensitivity">视角灵敏度</label>
+            <div class="slider">
+              <input id="sensitivity" type="range" min="30" max="200" step="5" /><output></output>
+            </div>
+            <label>声音</label><button id="audioSwitch"></button> <label>步行视角</label
+            ><button id="perspective"></button>
+          </div>
+          <div class="row">
+            <button class="sub" data-panel="guide">操作指南</button
+            ><button class="sub" data-panel="invite">好友组队</button
+            ><button class="sub" id="fsAction">全屏</button>
+          </div>
+          <p class="playing">世界仍在运行，打开菜单时角色不会暂停。</p>
+          <div class="row playing">
+            <button id="leave" class="sub">返回大厅</button
+            ><button id="resume" class="primary">继续游戏</button>
+          </div>
+        </div>
+        <div id="invite" hidden>
+          <div id="inTeam" hidden>
+            <div id="inviteBadge">
+              <b>小队码</b><strong id="myCode"></strong
+              ><button id="copyCode" aria-label="复制小队码" title="复制小队码" data-icon="copy"></button>
+            </div>
+            <div id="partyMembers"></div>
+            <button id="teamBoarding" class="sub" hidden></button>
+            <div class="teamActions">
+              <button id="partyMeet" class="sub">标记我的位置</button
+              ><button id="quitTeam" class="sub">退出小队</button>
+            </div>
+          </div>
+          <div id="findTeam">
+            <p id="teamIntro">
+              最多 4 人共享标点、合乘汽车、互相治疗，队内免伤。登机后按 B 可等候好友或跟随队友跳伞。
+            </p>
+            <button class="primary" id="newTeam">
+              <span data-icon="add"></span><span id="createLabel">创建小队并进入</span>
+            </button>
+            <form id="joinTeam">
+              <label for="squadCode">已有小队码</label>
+              <div class="teamActions">
+                <input
+                  id="squadCode"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  placeholder="6 位小队码"
+                  maxlength="9"
+                  required
+                /><button id="joinWithCode" class="sub">加入小队</button>
+              </div>
+            </form>
+          </div>
+          <div id="teamShare">
+            <div class="inviteHead">
+              <label for="shareurl" id="inviteLabel">世界地址</label>
+              <button id="toggleQr" aria-expanded="false" aria-controls="inviteQr" hidden>
+                <span data-icon="qr"></span>二维码
+              </button>
+            </div>
+            <select id="routeChoice" aria-label="选择局域网地址" hidden></select>
+            <div class="teamActions">
+              <input id="shareurl" readonly /><button id="copy" class="sub">
+                <span data-icon="link"></span>复制
+              </button>
+            </div>
+            <p id="shareinfo"></p>
+            <div id="inviteQr" hidden>
+              <img id="qrImage" alt="练秋湖邀请二维码" /><small
+                >手机连接同一网络后扫码，点「进入世界」。</small
+              >
+            </div>
+          </div>
+          <p id="teamHelp" class="fine" hidden>
+            点队友名跟随，G 标记集合点，E 支援受伤的队友。复活时优先在步行队友附近寻找空地。
+          </p>
+        </div>
+        <div id="challenges" hidden>
+          <div class="raceHeading">
+            <span>当前积分 <strong id="myPoints"></strong></span><small id="resetCountdown"></small>
+          </div>
+          <div id="taskRows"></div>
+          <div id="dropInfo">
+            <div><b>巡回补给</b><small id="deliveryStatus"></small></div>
+            <div class="dropActions">
+              <button id="chooseSupply" data-panel="supplies">按档定位 <kbd>L</kbd></button>
+              <button class="sub" id="navigateDrop">最近</button>
+            </div>
+          </div>
+          <div class="courseHead">
+            <label for="courseSelect">环湖计时赛</label><button id="closestCourse">最近赛道</button>
+          </div>
+          <select id="courseSelect" aria-label="选择赛道"></select>
+          <div id="coursePreview">
+            <svg id="routeLine" viewBox="0 0 245 105" role="img" aria-label="赛道方向与计时门"></svg>
+            <div><b id="courseLength"></b><span id="courseRange"></span><small id="courseGates"></small></div>
+          </div>
+          <div id="courseTimes"></div>
+          <div class="teamActions">
+            <button id="trackCourse" class="primary">导航至起点</button
+            ><button id="cancelTrial" class="sub" hidden>取消</button>
+          </div>
+          <p class="fine">
+            穿过起点自动计时，3 分钟内按顺序过门。全程步行和乘车分别计榜，途中上车计入载具榜。每次完赛
+            +75，刷新个人纪录再 +25。
+          </p>
+        </div>
+        <div id="supplies" hidden>
+          <div class="supplyHead">
+            <div role="group" aria-label="补给来源">
+              <button id="supplyGround" aria-pressed="true">地面补给</button>
+              <button id="supplyAir" aria-pressed="false">巡回空投</button>
+            </div>
+            <span id="supplyClock"></span>
+          </div>
+          <div id="supplyRows"></div>
+          <div class="backupRule">
+            <span data-icon="storage"></span><b>数存专属</b><span id="supplyRule"></span>
+          </div>
+          <p id="supplyHelp"></p>
+          <button id="supplyPreview" class="sub"><span data-icon="eye"></span>查看三档实物</button>
+        </div>
+        <div id="atlas" hidden>
+          <canvas id="fullmap"></canvas>
+          <div class="legend">
+            <span>自己</span><span>车辆</span
+            ><span data-icon-label="terminal"><i data-icon="terminal"></i>终端</span
+            ><span data-icon-label="ascend"><i data-icon="ascend"></i>昇腾</span
+            ><span data-icon-label="storage"><i data-icon="storage"></i>数存</span> <span>队友</span
+            ><span>集合</span><span>起点</span
+            ><span data-icon-label="airbox"><i data-icon="airbox"></i>空投</span>
+          </div>
+          <div class="atlasGuide">
+            <p>放大看地面补给，点带框空投导航。点旗帜选赛道，标点与小队共享 30 秒。</p>
+            <button data-panel="supplies">补给图鉴 <kbd>L</kbd></button>
+          </div>
+        </div>
+        <div id="scores" hidden>
+          <div id="scoreinfo"></div>
+          <div id="ranklist"></div>
+          <p>击败 +100，助攻 +40，连击、支援和挑战另计。北京时间整点、半点更新榜单。</p>
+        </div>
+        <div id="guide" hidden>
+          <p>
+            组队后，机上按 B 延长等候或跟跳，空格随时自行离舱。按 L
+            查看补给图鉴，定位地面物资或空投。每两分钟投放终端、昇腾、数存各一箱，金色数存箱最大，独有一次护盾备份。
+          </p>
+          <p>
+            步行按 C 沿当前方向滑步，5 秒后恢复。按 T 选计时赛，穿过起点自动开始。按 P 组队，G 标记集合点，E
+            消耗自己的医疗包为 8 米内受伤的队友恢复最多 45 点生命。靠近队友驾驶的汽车按 F 上车。
+          </p>
+          <p>
+            登上云梭 07 后按 M 选落点。空格跳伞，再按一次提前开伞。用鼠标转向，WASD 控制方向，开伞后 S
+            减速。低空自动开伞，临近障碍时会辅助着陆。
+          </p>
+          <div class="keys">
+            <span>移动</span><b>W A S D</b><span>冲刺 / 加速</span><b>Shift</b> <span>发射</span
+            ><b>鼠标左键</b><span>聚焦</span><b>鼠标右键</b> <span>跳伞 / 开伞 / 跳跃</span><b>空格</b
+            ><span>切换视角</span><b>V</b> <span>回充</span><b>R</b><span>使用医疗包</span><b>Q</b>
+            <span>上车 / 下车</span><b>F</b><span>地图标点</span><b>M</b> <span>战绩榜</span><b>Tab</b
+            ><span>补给图鉴</span><b>L</b><span>菜单</span><b>Esc</b>
+          </div>
+          <p>
+            未锁定鼠标时可拖动画面，也可用方向键转向、回车发射。触屏左侧摇杆移动，右侧滑动转向。开车和骑摩托时前后控制油门和制动，左右转向。骑摩托按
+            V 切换骑手和跟车视角。靠近补给会自动拾取，倒地 5 秒后重返园区。
+          </p>
+          <p class="fine">取景灵感来自上海华为练秋湖研发中心。虚构竞技地图，非官方作品。</p>
+        </div>
+      </section>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0c1525" />
+    <title>同机位对照 · 练秋湖</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="compare.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/build/three.module.js", "three/addons/": "/vendor/examples/jsm/" } }
+    </script>
+    <script type="module" src="compare.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="mark.svg" width="31" height="34" alt="" />
+      <h1>练秋湖 <span>·</span> 同机位对照</h1>
+      <div class="albums" role="group" aria-label="参考类型">
+        <button id="field">实拍 <small></small></button>
+        <button id="studio">Blender 样片 <small></small></button>
+      </div>
+      <nav>
+        <button id="library">材质库</button>
+        <a href="/register.html">逐栋逐路</a>
+        <a href="/">进入游戏 <span>↗</span></a>
+      </nav>
+    </header>
+    <main>
+      <section class="desk" aria-label="画面对照">
+        <div class="tools">
+          <div class="counter">
+            <button id="prev" title="上一处（←）" aria-label="上一处">
+              <svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" /></svg>
+            </button>
+            <span id="count"></span>
+            <button id="next" title="下一处（→）" aria-label="下一处">
+              <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+            </button>
+          </div>
+          <label class="choose">
+            <select id="shots" aria-label="选择对照机位"></select>
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+          </label>
+          <div class="mode">
+            <button id="expand" title="切换大图（F）" aria-label="放大画面" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M13 4h7v7M20 4l-7 7M11 20H4v-7m0 7 7-7" /></svg>
+              <span>放大</span>
+            </button>
+            <button id="slide" aria-pressed="false" hidden>滑动对照</button>
+            <button id="lines" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M8 12h8m-4-4v8" /></svg
+              >标点
+            </button>
+            <button id="split" aria-pressed="false">
+              <svg viewBox="0 0 24 24">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="M12 5v14" /></svg
+              ><span>分屏对照</span>
+            </button>
+          </div>
+        </div>
+        <div id="stage">
+          <div class="media" id="game">
+            <div class="viewport">
+              <canvas aria-label="实时绘制的游戏场景"></canvas>
+              <svg id="plot" preserveAspectRatio="none" aria-hidden="true" hidden></svg>
+              <img id="local" hidden alt="本机参照图" />
+              <video id="clip" hidden preload="metadata" playsinline muted aria-label="本机参照视频"></video>
+              <div id="seam" hidden><span>↔</span></div>
+              <div id="building" role="status">
+                <strong id="progress">载入场景</strong><progress max="100" value="4"></progress>
+              </div>
+            </div>
+          </div>
+          <div class="media" id="reference" hidden><div class="viewport" id="sourceBox"></div></div>
+        </div>
+        <div id="reveal" hidden>
+          <span id="imageType">本机图片</span
+          ><input id="wipe" type="range" min="0" max="100" value="50" aria-label="滑动比较参照与游戏" /><span
+            >游戏</span
+          >
+          <button id="clear">移除</button>
+        </div>
+        <div id="frameBar" hidden>
+          <label for="seekFrame">视频取帧</label>
+          <input type="range" id="seekFrame" min="0" value="0" step=".01" />
+          <input id="seconds" type="number" min="0" step=".01" aria-label="本机视频秒数" /> 秒
+          <button id="toStamp">参考时刻</button>
+        </div>
+        <div class="legend">
+          <span class="key"><i></i>游戏投影</span>
+          <span class="key"><i></i>实拍读点</span>
+          <span id="size"></span>
+          <span id="fov"></span>
+          <button id="save" disabled>保存游戏画面 <span>↓</span></button>
+        </div>
+        <div id="strip" aria-label="快速切换机位"></div>
+      </section>
+      <aside>
+        <div class="eyebrow"><span id="location"></span><span id="kind"></span></div>
+        <h2 id="title"></h2>
+        <p id="note"></p>
+        <div id="links"></div>
+        <div id="attribution" hidden></div>
+        <div class="source">
+          <div><b id="origin"></b><span id="stamp"></span></div>
+          <a id="open" target="_blank" rel="noopener noreferrer">打开原片 ↗</a>
+          <a id="article" target="_blank" rel="noopener noreferrer" hidden>图文出处 ↗</a>
+        </div>
+        <p id="hint"></p>
+        <div class="local">
+          <input
+            id="file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+            hidden
+          />
+          <button id="pick">
+            <svg viewBox="0 0 24 24"><path d="M4 15v5h16v-5m-8 1V3m-5 5 5-5 5 5" /></svg>载入本机素材
+          </button>
+          <span id="fileInfo" role="status">拖入图片或视频可滑动比对，文件只在本机读取。</span>
+        </div>
+        <div class="look">
+          <label
+            >光线<select id="light">
+              <option value="">随参考片</option>
+              <option value="day">日照</option>
+              <option value="golden">晨光</option>
+              <option value="blue">蓝调</option>
+              <option value="night">夜景</option>
+            </select></label
+          >
+          <label
+            >天气<select id="weather">
+              <option value="clear">晴天</option>
+              <option value="wet">雨后</option>
+              <option value="rain">细雨</option>
+            </select></label
+          >
+        </div>
+        <a class="visit" id="tour">进入相邻观景点 <span>↗</span></a>
+      </aside>
+      <section class="metrics">
+        <div class="metricsHead">
+          <h3>画面偏差</h3>
+          <div id="summary"></div>
+        </div>
+        <div id="readings"></div>
+        <p id="foot"></p>
+      </section>
+    </main>
+    <dialog id="samples" aria-label="Blender 材质样板">
+      <form method="dialog">
+        <h2>练秋湖 · 材质样板</h2>
+        <button aria-label="关闭材质样板">×</button>
+      </form>
+      <div class="swatches">
+        <img alt="列车、站台和湖面等十五种 Blender 材质的渲染样板" />
+        <div id="swatchButtons" role="group" aria-label="选择材质"></div>
+      </div>
+      <section id="swatchInfo" aria-live="polite">
+        <div><strong id="swatchName"></strong><span id="numbers"></span></div>
+        <p id="swatchNote"></p>
+        <a id="sampleView" href="#">查看场景 ↗</a>
+      </section>
+      <p>点选样球查看 Blender 原库的参数。游戏采用独立实时着色器，各项参数不能直接等同。</p>
+      <div id="credits"></div>
+    </dialog>
+  </body>
+</html>

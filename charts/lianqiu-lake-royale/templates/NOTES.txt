@@ -1,0 +1,8 @@
+{{- if .Values.ingress.enabled }}
+{{ if .Values.ingress.tlsSecretName }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}/
+{{- else }}
+在本机访问 http://localhost:4173/ 前，先运行
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ .Release.Name }} 4173:{{ .Values.service.port }}
+{{- end }}
+
+每个实例维护一个独立世界。请保持单副本，Pod 重启或替换会重置世界。

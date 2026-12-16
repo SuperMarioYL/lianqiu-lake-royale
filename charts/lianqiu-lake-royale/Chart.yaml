@@ -1,0 +1,6 @@
+apiVersion: v2
+name: lianqiu-lake-royale
+description: 练秋湖 · 精英 Web and WebSocket game server
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

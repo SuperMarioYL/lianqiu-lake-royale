@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!server/
+!public/
+!docs/
+**/.DS_Store
+**/.env*
+**/*.log

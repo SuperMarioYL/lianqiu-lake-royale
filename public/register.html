@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c1525" />
+    <title>校准清单 · 练秋湖外景校核</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="register.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/build/three.module.js", "three/addons/": "/vendor/examples/jsm/" } }
+    </script>
+    <script type="module" src="register.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="mark.svg" width="31" height="34" alt="" />
+      <h1>练秋湖 · 外景校核</h1>
+      <nav>
+        <a href="/compare.html">同机位对照</a>
+        <a href="/?tour=24&amp;light=day"
+          >全园<svg viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11" /></svg
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <div class="modes" role="group" aria-label="校准对象">
+        <button id="lot" aria-pressed="true">逐栋 <small id="lotTotal"></small></button>
+        <button id="road" aria-pressed="false">逐路 <small id="roadTotal"></small></button>
+        <button id="openList" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20"><path d="M2 5h16M5 10h10M8 15h4" /></svg>筛选清单
+        </button>
+      </div>
+      <aside id="sidebar" aria-label="校准清单">
+        <div class="filters">
+          <div class="row">
+            <h2>校准清单</h2>
+            <span id="total" role="status"></span>
+            <button class="reset" hidden>重置</button>
+            <button id="closeList" aria-label="关闭清单">
+              <svg viewBox="0 0 20 20"><path d="m4 4 12 12M4 16 16 4" /></svg>
+            </button>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 20 20">
+              <circle cx="8.7" cy="8.7" r="6" />
+              <path d="m13 13 4.5 4.5" />
+            </svg>
+            <input id="query" type="search" aria-label="搜索编号或备注" placeholder="搜索编号、图号或备注" />
+          </label>
+          <div class="selectors">
+            <select id="area" aria-label="按区域筛选"></select>
+            <select id="status" aria-label="按对应状态筛选"></select>
+          </div>
+        </div>
+        <div id="list" aria-label="筛选结果"></div>
+        <p id="nothing" hidden>未找到符合条件的记录</p>
+      </aside>
+      <section class="sheet" aria-label="外景校准详情">
+        <div class="viewbar" id="viewbar">
+          <div id="layers" role="group" aria-label="切换原有与校后图形">
+            <span id="onlyCurrent" hidden>仅有校后图形</span>
+            <button value="both" aria-pressed="true">叠加</button>
+            <button value="before" aria-pressed="false"><i></i>原有</button>
+            <button value="after" aria-pressed="false"><i></i>校后</button>
+          </div>
+          <div id="skySettings" role="group" aria-label="游戏取景环境" hidden>
+            <button value="day" aria-pressed="true">白天</button>
+            <button value="night" aria-pressed="false">夜晚</button>
+            <button id="wet" aria-pressed="false">雨后</button>
+          </div>
+          <div class="modelMode">
+            <button id="pair" aria-pressed="false" title="同一方向查看游戏和开源建筑">对照单体</button>
+            <button id="toggleModel" aria-expanded="false" aria-controls="modelFrame">看实景模型</button>
+          </div>
+        </div>
+        <div class="map" id="mapPane">
+          <svg id="atlas" tabindex="0" role="img" aria-label="游戏平面图，可拖动或用方向键平移，加减键缩放">
+            <defs>
+              <pattern id="grid" patternUnits="userSpaceOnUse" width="50" height="50">
+                <path
+                  d="M0 50V0H50"
+                  stroke="#415c7b"
+                  stroke-opacity=".29"
+                  fill="none"
+                  vector-effect="non-scaling-stroke"
+                />
+              </pattern>
+              <pattern id="waves" patternUnits="userSpaceOnUse" width="16" height="8">
+                <path d="M0 4h5m4-4h5" stroke="#66b6c4" stroke-opacity=".17" stroke-width=".45" />
+              </pattern>
+              <g id="ground">
+                <path id="land" />
+                <path id="water" fill-rule="evenodd" />
+                <path id="ripples" fill="url(#waves)" fill-rule="evenodd" />
+                <g id="walks"></g>
+                <g id="streets"></g>
+                <path id="rail" />
+                <g id="buildings"></g>
+              </g>
+            </defs>
+            <use href="#ground" />
+            <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#grid)" />
+            <g id="labels"></g>
+            <g id="selection">
+              <path id="after" />
+              <path id="before" />
+            </g>
+            <g id="targets"></g>
+            <g id="separation" display="none" aria-hidden="true">
+              <line id="residual"></line>
+              <circle id="guidePeak" />
+              <circle id="roadPeak" />
+            </g>
+          </svg>
+          <button id="overview" title="查看全图" aria-label="查看全图">
+            <svg aria-hidden="true">
+              <use href="#ground" />
+              <rect id="viewport" />
+            </svg>
+            <span>全图</span>
+          </button>
+          <div class="zoom">
+            <button id="locate" title="聚焦当前项" aria-label="聚焦当前项">
+              <svg viewBox="0 0 20 20">
+                <circle cx="10" cy="10" r="6.5" />
+                <path d="M1 10h4m10 0h4M10 1v4m0 10v4" />
+              </svg>
+            </button>
+            <button id="zoomIn" title="放大" aria-label="放大">
+              <svg viewBox="0 0 20 20"><path d="M3 10h14M10 3v14" /></svg>
+            </button>
+            <button id="zoomOut" title="缩小" aria-label="缩小">
+              <svg viewBox="0 0 20 20"><path d="M3 10h14" /></svg>
+            </button>
+          </div>
+          <span id="scale"></span>
+        </div>
+        <div class="map" id="modelFrame" hidden>
+          <canvas id="modelCanvas" aria-label="当前条目的游戏取景"></canvas>
+          <span class="model-tag" id="gameName">游戏取景 · 校后模型</span>
+          <section id="sourceView" hidden aria-label="Blender 单体模型">
+            <div class="singleBuilding">
+              <img id="isolated" alt="" />
+            </div>
+            <span class="model-tag" id="modelName"></span>
+            <p role="status" id="assetStatus"></p>
+          </section>
+          <div id="angles" class="model-tools" role="group" aria-label="从哪一侧看建筑">
+            <button aria-pressed="true">东南侧</button>
+            <button aria-pressed="false">西南侧</button>
+            <button aria-pressed="false">西北侧</button>
+            <button aria-pressed="false">东北侧</button>
+          </div>
+          <div id="routeTools" hidden>
+            <div id="roadAngles" class="model-tools" role="group" aria-label="道路取景">
+              <button id="overhead" aria-pressed="true">俯拍</button>
+              <button id="streetLevel" aria-pressed="false">人视</button>
+              <button id="reverse" aria-pressed="false">反向</button>
+            </div>
+            <div class="model-tools" id="along">
+              <label for="roadPosition">沿路位置</label>
+              <input id="roadPosition" type="range" min="0" max="100" value="50" step="0.01" />
+              <output id="percent" for="roadPosition">50%</output>
+            </div>
+          </div>
+          <div id="modelLoad" role="status">
+            <p id="buildLabel">正在加载游戏模型</p>
+            <progress id="buildingScene" max="100"></progress>
+          </div>
+        </div>
+        <div id="sourceFoot" hidden>
+          <label
+            >开源工作编号
+            <select id="objectId" aria-label="选择 Blender 工作编号"></select
+          ></label>
+          <button id="resetObject">恢复对应</button>
+          <a href="#" id="fourSides" target="_blank" rel="noopener">完整四向图 ↗</a>
+          <span id="matchType"></span>
+          <p>
+            单体保留原模型底座，独立布光。方向相同，游戏可抬高镜头避开邻楼。
+            <a
+              href="https://github.com/zizifreya/lianqiu-lake-blender/tree/cba465d76555a09891ebca90a61df47d94755348"
+              target="_blank"
+              rel="noopener noreferrer"
+              >《华为上海练秋湖园区建模》</a
+            >
+            © 2026 Lianqiu Lake Blender contributors，按
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer"
+              >CC BY 4.0</a
+            >
+            重新布光、渲染和拼版。
+          </p>
+        </div>
+        <article id="detail">
+          <div class="row">
+            <h2 id="name" aria-live="polite"></h2>
+            <span id="state" class="state"></span>
+            <div class="paging">
+              <button id="previous" aria-label="上一项">
+                <svg viewBox="0 0 20 20"><path d="m12 4-6 6 6 6" /></svg>
+              </button>
+              <span id="position"></span>
+              <button id="next" aria-label="下一项">
+                <svg viewBox="0 0 20 20"><path d="m8 4 6 6-6 6" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="notes">
+            <div class="metrics">
+              <h3 id="metric"></h3>
+              <div class="values">
+                <div><small>原有</small><strong id="old"></strong></div>
+                <span id="arrow">→</span>
+                <div><small>校后</small><strong id="now"></strong></div>
+              </div>
+              <p id="diff"></p>
+              <p id="coverage"></p>
+              <div id="differences" hidden>
+                <svg
+                  id="deviations"
+                  viewBox="0 0 300 50"
+                  preserveAspectRatio="none"
+                  role="img"
+                  aria-label="沿路偏差，透明区未测，实色区为各段最大值"
+                >
+                  <rect id="covered" y="0" height="50" />
+                  <path id="bars"></path>
+                  <path id="peakLine"></path>
+                </svg>
+                <button id="findPeak" title="平面图中放大偏差处，模型中移动到对应位置"></button>
+              </div>
+            </div>
+            <dl id="facts"></dl>
+          </div>
+          <p id="limits"></p>
+        </article>
+        <div id="empty" hidden>没有匹配项。<button class="reset">清除筛选</button></div>
+      </section>
+    </main>
+    <dialog aria-label="查找校准记录"></dialog>
+    <template id="entry">
+      <a class="entry">
+        <span class="number"></span><b></b><span class="state"></span>
+        <span class="summary"></span>
+      </a>
+    </template>
+  </body>
+</html>

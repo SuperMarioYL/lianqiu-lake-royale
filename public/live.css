@@ -1,0 +1,958 @@
+/* Controls stay in the same visual language as the compass and vehicle HUD. */
+:root {
+  --friend: #74f7be;
+  --flag: #ff95de;
+}
+#teamKey {
+  min-width: 40px;
+  height: 38px;
+  padding: 0 9px;
+  background: var(--glass);
+  border: 1px solid #fff3;
+  border-radius: 4px;
+  gap: 7px;
+  font-size: 13px;
+}
+#teamKey svg {
+  width: 19px;
+}
+#teamCount:empty {
+  display: none;
+}
+#teamKey.teamed,
+#teamTag,
+#teamStrip #support {
+  color: var(--friend);
+}
+#leftRail {
+  top: calc(var(--space) + clamp(118px, 18vh, 180px) + 27px);
+  left: var(--space);
+  width: clamp(151px, 14vw, 194px);
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+}
+#raceKey,
+#teamStrip {
+  background: linear-gradient(110deg, #061826e8, #0c243a80);
+  border: 1px solid #ffffff24;
+  border-left: 2px solid var(--flag);
+  border-radius: 2px;
+  backdrop-filter: blur(5px);
+}
+#raceKey {
+  padding: 9px 10px;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#raceKey svg {
+  color: var(--flag);
+  width: 17px;
+}
+#raceKey small,
+#gateRange {
+  display: block;
+  color: #d1e4ee;
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 2px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#raceKey kbd {
+  margin-left: auto;
+}
+#teamStrip {
+  border-left-color: var(--friend);
+  padding: 7px 10px;
+}
+#teamStrip #teamTag {
+  width: 100%;
+  justify-content: flex-start;
+  letter-spacing: 0.12em;
+  font-weight: 800;
+  font-size: 12px;
+  white-space: pre;
+  min-height: 22px;
+}
+.teamRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+  position: relative;
+  font-size: 12px;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+.teamRow strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.teamRow small {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #cbe0e9;
+}
+.teamRow:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--friend) var(--hp), #adc4cb33 var(--hp));
+}
+.teamRow.away {
+  opacity: 0.58;
+}
+#teamButtons {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+#teamButtons button {
+  font-size: 12px;
+  gap: 4px;
+  min-height: 24px;
+}
+#teamButtons svg {
+  width: 14px;
+  color: var(--ice);
+}
+#teamButtons kbd {
+  font-size: 10px;
+  padding: 0 4px;
+}
+#courseRibbon,
+#checkpoint,
+#linkState {
+  left: 50%;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#courseRibbon {
+  top: 78px;
+  padding: 7px 15px 9px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(100deg, #041524df, #123148c9);
+  border: 1px solid #bdefff36;
+  border-radius: 3px;
+  overflow: hidden;
+}
+#turnArrow {
+  display: flex;
+  color: var(--ice);
+}
+#turnArrow svg {
+  width: 25px;
+  height: 25px;
+  fill: #6aeeff38;
+}
+#stopwatch {
+  font: italic 800 22px/1 Arial;
+  margin-left: 2px;
+  color: var(--gold);
+}
+#stopwatch.urgent {
+  color: #ff967a;
+}
+#stopwatch:empty {
+  display: none;
+}
+#gateName {
+  font-size: 14px;
+}
+#gateProgress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--ice);
+  transform-origin: left;
+  transition: transform 0.23s;
+}
+.racing #marker {
+  top: 145px;
+}
+#checkpoint {
+  top: 30%;
+  text-align: center;
+  padding: 6px 35px;
+  background: linear-gradient(90deg, transparent, #061a2a99 25% 75%, transparent);
+  font-size: 14px;
+  color: #c9f7ff;
+}
+#checkpoint b {
+  display: block;
+  font:
+    italic 900 31px/1.25 Arial,
+    sans-serif;
+  color: #fff;
+}
+#checkpoint.record b {
+  font-size: 39px;
+  color: var(--gold);
+}
+#checkpoint span {
+  font-size: 13px;
+}
+#linkState {
+  top: 18%;
+  padding: 8px 16px;
+  background: #412306df;
+  color: #ffe7a1;
+  z-index: 5;
+  border-left: 2px solid var(--gold);
+  font-size: 13px;
+}
+#net.lag {
+  color: #ffcf72;
+}
+#crewTags {
+  inset: 0;
+  pointer-events: none;
+}
+#crewTags span {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: #041a26bc;
+  color: var(--friend);
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-size: 12px;
+  white-space: pre;
+}
+#crewTags span:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: 5px solid transparent;
+  border-top-color: currentColor;
+  margin-left: -5px;
+}
+#crewTags .mark {
+  color: var(--ice);
+}
+.airborne #altimeter {
+  left: auto;
+  right: var(--space);
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.airborne #altimeter i {
+  transform: scaleX(-1);
+}
+.airborne #teamPeers {
+  display: none;
+}
+#recap {
+  font-size: 14px;
+  color: #e2eff6;
+}
+#modal:has(#scores:not([hidden])) {
+  width: min(94vw, 550px);
+}
+#ranklist div {
+  grid-template-columns: 28px minmax(0, 1fr) 42px 42px 42px 56px;
+  gap: 4px;
+}
+#ranklist div span {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#ranklist div span:last-child {
+  font-weight: 800;
+}
+.legend span:nth-child(6):before {
+  background: var(--friend);
+  border-radius: 50%;
+}
+.legend span:nth-child(7):before {
+  background: var(--ice);
+  transform: rotate(45deg);
+}
+.legend span:nth-child(8):before {
+  background: var(--flag);
+}
+#modal:has(#invite:not([hidden])) header,
+#modal:has(#challenges:not([hidden])) header {
+  margin-bottom: 13px;
+}
+#invite p {
+  margin: 0 0 15px;
+}
+.teamActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.teamActions button {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 14px;
+  gap: 6px;
+}
+#invite .teamActions button {
+  width: auto;
+  min-height: 44px;
+}
+#invite .teamActions input {
+  min-width: 0;
+}
+#teamShare .teamActions button {
+  padding: 0 13px;
+}
+#invite .teamActions button svg {
+  width: 16px;
+}
+#invite #newTeam {
+  min-height: 47px;
+}
+#invite #shareinfo,
+#invite #teamHelp {
+  font-size: 12px;
+  color: #b2c8d6;
+  margin-bottom: 0;
+}
+#teamHelp {
+  margin-top: 14px !important;
+}
+#joinTeam,
+#teamShare {
+  margin-top: 16px;
+}
+#teamShare {
+  padding-top: 14px;
+  border-top: 1px solid #ffffff21;
+}
+#invite #squadCode {
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+#invite #squadCode::placeholder {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+#invite #shareurl {
+  font:
+    13px/1.3 ui-monospace,
+    monospace;
+  color: #9fe9ff;
+}
+#inviteBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: #081e2b;
+  color: var(--friend);
+  border: 1px solid #5cfed74d;
+  padding: 12px;
+  border-radius: 4px;
+}
+#inviteBadge b {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+#inviteBadge strong {
+  font:
+    800 28px/1.2 ui-monospace,
+    monospace;
+  letter-spacing: 0.11em;
+  user-select: text;
+}
+#invite #copyCode {
+  width: 32px;
+}
+#partyMembers {
+  margin: 8px 0 20px;
+}
+#partyMembers .teamRow {
+  padding: 12px 0;
+  font-size: 14px;
+}
+#partyMembers small {
+  font-size: 13px;
+}
+#inTeam .teamActions button {
+  flex: 1;
+  padding-inline: 6px;
+}
+#invite #partyMeet {
+  color: var(--ice);
+}
+#modal:has(#challenges:not([hidden])) {
+  width: min(94vw, 520px);
+}
+.raceHeading,
+.courseHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.raceHeading strong {
+  font: italic 900 23px Arial;
+  color: var(--gold);
+}
+.raceHeading small {
+  color: #b8ccdc;
+  font-size: 12px;
+}
+#taskRows {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 13px 0 21px;
+}
+#taskRows div {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  background: #859fb316;
+  border-radius: 3px;
+  padding: 12px;
+  font-size: 13px;
+}
+#taskRows div:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, var(--gold) var(--progress), #dce6f41f var(--progress));
+}
+#taskRows span {
+  color: #bcd3df;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#taskRows small {
+  color: var(--gold);
+  position: absolute;
+  right: 10px;
+  top: 13px;
+  font: 700 12px Arial;
+}
+#taskRows .complete b,
+#taskRows .complete small {
+  color: var(--friend);
+}
+#taskRows .complete:after {
+  background: var(--friend);
+}
+#closestCourse {
+  font-size: 13px;
+  color: var(--ice);
+}
+#courseSelect {
+  width: 100%;
+  padding: 9px;
+  border-radius: 3px;
+  border: 1px solid #95b6c464;
+  background: #091d2d;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 9px;
+  color: #fff;
+  cursor: pointer;
+}
+#coursePreview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px 0 6px;
+  margin-top: 10px;
+  color: #e9f8ff;
+  background-color: #122d3f;
+  background-image:
+    linear-gradient(#8ec3de0c 1px, transparent 1px), linear-gradient(90deg, #8ec3de0c 1px, transparent 1px);
+  background-size: 18px 18px;
+  border-radius: 3px;
+}
+#routeLine {
+  min-width: 0;
+  width: 65%;
+  height: 105px;
+}
+#coursePreview div {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+  white-space: nowrap;
+}
+#coursePreview b {
+  font: italic 900 22px Arial;
+  color: #fff;
+}
+#coursePreview span {
+  font-size: 12px;
+  color: var(--ice);
+}
+#coursePreview small {
+  font-size: 12px;
+  color: #b8cad7;
+}
+#courseTimes {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 2fr;
+  gap: 8px;
+  margin: 14px 0 17px;
+  font: 600 13px system-ui;
+  font-variant-numeric: tabular-nums;
+}
+#courseTimes span:nth-child(-n + 3) {
+  color: #aac1cf;
+  font-weight: 400;
+}
+#courseTimes span:nth-child(3n) {
+  text-align: right;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#trackCourse {
+  flex: 1;
+}
+#toast {
+  white-space: normal;
+  text-align: center;
+  min-width: min(270px, 90vw);
+}
+@media (max-width: 850px), (max-height: 560px) {
+  #teamKey {
+    height: 32px;
+    min-width: 34px;
+    padding-inline: 6px;
+  }
+  #teamKey kbd {
+    display: none;
+  }
+  #leftRail {
+    top: 122px;
+    width: 136px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  #raceKey {
+    gap: 6px;
+    padding: 6px;
+  }
+  #raceKey kbd {
+    display: none;
+  }
+  #raceKey small {
+    font-size: 10px;
+  }
+  #teamStrip {
+    padding: 4px 7px;
+  }
+  #courseRibbon {
+    top: 68px;
+    font-size: 12px;
+    padding: 5px 10px 7px;
+  }
+  #gateName {
+    font-size: 12px;
+  }
+  .racing #marker {
+    top: 121px;
+  }
+  #teamButtons button {
+    font-size: 11px;
+  }
+  .teamRow {
+    padding: 5px 0;
+  }
+  #teamButtons kbd {
+    display: none;
+  }
+  #crewTags span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 610px) {
+  #scoreline kbd,
+  #teamCount {
+    display: none;
+  }
+  #scoreline {
+    font-size: 11px;
+  }
+  #leftRail {
+    width: 119px;
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    row-gap: 8px;
+  }
+  #ranklist div {
+    grid-template-columns: 20px minmax(0, 1fr) repeat(3, 28px) 38px;
+    gap: 1px;
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  #taskRows {
+    gap: 5px;
+  }
+  #taskRows div {
+    padding: 9px 7px;
+  }
+  #taskRows small {
+    position: static;
+  }
+  #checkpoint {
+    top: 34%;
+  }
+  #teamButtons button {
+    font-size: 11px;
+  }
+}
+@media (max-width: 570px) {
+  #courseRibbon {
+    top: 127px;
+    left: auto;
+    right: var(--space);
+    transform: none;
+    gap: 7px;
+  }
+  #turnArrow svg {
+    width: 19px;
+  }
+  #stopwatch {
+    font-size: 16px;
+  }
+  .racing #marker {
+    top: 29%;
+  }
+  #feed {
+    max-width: 52vw;
+    top: 181px;
+    overflow: hidden;
+  }
+  #notice {
+    top: 30%;
+  }
+  #linkState {
+    top: 25%;
+  }
+  #net {
+    max-width: 67vw;
+    white-space: normal;
+  }
+  #crewTags span {
+    font-size: 10px;
+  }
+  #teamStrip #teamTag {
+    font-size: 11px;
+  }
+  #inviteBadge {
+    gap: 10px;
+  }
+  #inviteBadge strong {
+    font-size: 23px;
+  }
+  #invite .teamActions button {
+    padding-inline: 12px;
+  }
+}
+@media (max-height: 560px) {
+  #teamPeers,
+  #teamTag,
+  #raceHint,
+  #net,
+  #feed {
+    display: none;
+  }
+  #teamButtons {
+    margin: 0;
+  }
+  #leftRail {
+    top: 114px;
+    width: 112px;
+  }
+  #raceKey {
+    padding: 4px;
+  }
+  #teamKey b {
+    display: none;
+  }
+  #teamStrip {
+    padding: 2px 6px;
+  }
+  #turnArrow svg {
+    width: 18px;
+  }
+  #gateRange {
+    font-size: 10px;
+    margin-top: 0;
+  }
+  #courseRibbon {
+    top: 60px;
+    padding: 3px 8px 4px;
+    gap: 6px;
+  }
+  #stopwatch {
+    font-size: 14px;
+  }
+  #checkpoint {
+    top: 30%;
+  }
+  #notice {
+    top: 29%;
+  }
+  .racing #marker {
+    top: 103px;
+  }
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 7px;
+  }
+  #linkState {
+    top: 31%;
+  }
+}
+#airSync {
+  background: linear-gradient(110deg, #062737ed, #082b35ba);
+  border: 1px solid #88ffe88f;
+  border-radius: 3px;
+  min-width: 190px;
+  height: 38px;
+  font-size: 14px;
+  color: var(--friend);
+}
+#teamBoarding {
+  margin: 0 0 10px;
+  color: var(--friend);
+}
+#dropInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  margin: 0 0 19px;
+  background: linear-gradient(95deg, #f2b34220, #81562412);
+  border-left: 2px solid var(--gold);
+}
+#dropInfo b {
+  font-size: 14px;
+  color: var(--gold);
+}
+#deliveryStatus {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  color: #c6d6de;
+}
+#navigateDrop {
+  min-height: 34px;
+  padding-inline: 13px;
+  font-size: 13px;
+}
+#navigateDrop:disabled {
+  color: #91a3ae;
+  cursor: default;
+}
+@media (max-height: 780px) {
+  #modal:has(#challenges:not([hidden])) {
+    padding: 14px 21px;
+  }
+  #modal:has(#challenges:not([hidden])) header {
+    margin-bottom: 5px;
+  }
+  #taskRows {
+    margin: 8px 0 12px;
+  }
+  #dropInfo {
+    margin-bottom: 10px;
+    padding-block: 6px;
+  }
+  #routeLine {
+    height: 82px;
+  }
+  #courseTimes {
+    margin: 9px 0 12px;
+    row-gap: 5px;
+  }
+  #challenges p.fine {
+    margin-top: 9px;
+    padding-top: 8px;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #airHelp:has(#airSync:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  #airHelp:has(#airSync:not([hidden])) :is(#airInfo, #airControls) {
+    grid-column: 1/-1;
+  }
+  #airHelp #airSync,
+  #hud #airHelp #airAction {
+    min-width: 120px;
+    height: 40px;
+    padding-inline: 10px;
+  }
+  #airHelp #airControls {
+    font-size: 10px;
+  }
+}
+@media (max-width: 610px) {
+  .legend {
+    grid-template-columns: repeat(3, auto);
+  }
+  #airSync {
+    min-width: 134px;
+    height: 36px;
+  }
+}
+@media (max-width: 360px) {
+  #taskRows div {
+    padding: 8px 4px;
+  }
+  #taskRows span {
+    font-size: 10px;
+  }
+  #dropInfo {
+    padding-inline: 8px;
+  }
+  #coursePreview {
+    padding: 4px 8px 4px 0;
+  }
+  #courseTimes {
+    font-size: 12px;
+  }
+  #gateName {
+    font-size: 11px;
+  }
+  #courseRibbon {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
+#dashButton {
+  left: var(--space);
+  bottom: calc(var(--space) + 132px);
+  min-width: 104px;
+  height: 35px;
+  background: linear-gradient(90deg, #0d3146d9, #0b263b87);
+  color: #c7f6ff;
+  font-size: 13px;
+  border: 1px solid #b8ebfb66;
+  border-radius: 3px;
+  padding: 0 9px;
+}
+#dashButton:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: var(--ready);
+  background: var(--ice);
+}
+#dashButton:disabled {
+  color: #c2c9d1;
+}
+#dashButton b {
+  font-variant-numeric: tabular-nums;
+}
+#dashButton svg {
+  width: 16px;
+}
+@media (max-height: 560px), (max-width: 850px) {
+  #dashButton {
+    bottom: 85px;
+    height: 31px;
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) {
+  #hud #dashButton {
+    left: auto;
+    right: 3%;
+    bottom: 46%;
+    border-radius: 50%;
+    display: grid;
+    place-content: center;
+    height: clamp(49px, 8vmin, 70px);
+    aspect-ratio: 1;
+    min-width: 0;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  #dashButton svg {
+    height: 14px;
+  }
+  #dashButton:after {
+    bottom: 0;
+    height: 100%;
+    opacity: 0.16;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #hud #dashButton {
+    bottom: calc(24% + 2.6 * clamp(45px, 8.4vmin, 75px));
+  }
+}
+.inviteHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#invite #toggleQr {
+  width: auto;
+  font-size: 13px;
+  color: var(--ice);
+  gap: 5px;
+}
+#toggleQr svg {
+  width: 18px;
+}
+#routeChoice {
+  width: 100%;
+  padding: 8px;
+  background: #071723;
+  color: white;
+  border: 1px solid #6b8899;
+  margin-top: 9px;
+}
+#inviteQr {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+#inviteQr img {
+  width: min(172px, 46vw);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  border: 4px solid white;
+  border-radius: 5px;
+}
+#inviteQr small {
+  color: #e0f4f9;
+  font-size: 12px;
+}

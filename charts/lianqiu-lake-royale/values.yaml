@@ -1,0 +1,21 @@
+image:
+  # GitHub Actions sets the GHCR repository when packaging the chart.
+  repository: lianqiu-lake-royale
+  tag: "" # Defaults to the packaged appVersion.
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+service:
+  type: ClusterIP
+  port: 80
+  nodePort: null
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""
+  tlsSecretName: ""
+
+resources: {}
