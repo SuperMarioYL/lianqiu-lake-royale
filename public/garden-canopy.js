@@ -166,5 +166,8 @@ export function canopy(rand) {
     `,
     )
   }
-  return new Batch(boughGeometry(), material, 'canopy', { reach: 645, panorama: true, casts: true })
+  const geometry = boughGeometry()
+  // The vertex shader can skew each unit bough by up to (.21, .42, .275).
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(), 2.4)
+  return new Batch(geometry, material, 'canopy', { reach: 645, panorama: true, casts: true, tiled: true })
 }

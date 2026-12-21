@@ -1,3 +1,4 @@
+import { stats } from './performance.js'
 import * as T from 'three'
 import { branchDetail, splitSpray } from './garden-branches.js'
 
@@ -15,7 +16,12 @@ function grow(data, length) {
 // set copies only those tiles to one draw per material. Only the canopy and
 // its contact shading need enough GPU space to show the whole campus.
 export class Batch {
-  constructor(geometry, material, name, { reach, casts = false, normals = false, panorama = false }) {
+  constructor(
+    geometry,
+    material,
+    name,
+    { reach, casts = false, normals = false, panorama = false, tiled = false },
+  ) {
     // Pendulous willow trails already have their own segmented mesh.
     if (normals && !material.defines?.TRAILING) {
       geometry = splitSpray()
@@ -28,6 +34,7 @@ export class Batch {
     this.reach = reach
     this.normals = normals
     this.panorama = panorama
+    this.tiled = tiled
     this.tile = reach > 300 ? 112 : reach < 54 ? 24 : normals ? 32 : 48
     this.cells = new Map()
   }
@@ -58,6 +65,24 @@ export class Batch {
     this.cells.clear()
     const { reach, panorama, tile } = this
     const radius = reach + tile * Math.SQRT1_2 + 4
+    // The wide canopy never changes its instance data. Keep one buffer per
+    // original tile so each camera (including shadows) culls independently.
+    if (this.tiled) {
+      for (const cell of cells) {
+        const mesh = new T.InstancedMesh(this.geometry, this.material, cell.n)
+        mesh.name = 'garden.' + this.name
+        mesh.receiveShadow = true
+        mesh.castShadow = this.casts
+        mesh.instanceMatrix.array.set(cell.m.subarray(0, 16 * cell.n))
+        mesh.instanceColor = new T.InstancedBufferAttribute(cell.c.slice(0, 3 * cell.n), 3)
+        mesh.computeBoundingSphere()
+        mesh.visible = false
+        cell.m = cell.c = null
+        cell.mesh = mesh
+        scene.add(mesh)
+      }
+      return rangeUpdater(cells, reach, radius, panorama)
+    }
     // The densest tiles filling a square enclosing the circular query give
     // a safe upper bound on the number of instances visible at one time.
     const maxTiles = panorama ? cells.length : (Math.ceil((2 * radius) / tile) + 1) ** 2
@@ -88,25 +113,7 @@ export class Batch {
     mesh.count = 0
     mesh.frustumCulled = false
     scene.add(mesh)
-    let lastX = Infinity,
-      lastZ = Infinity,
-      lastY = Infinity
-    return ({ x, y, z }) => {
-      if ((x - lastX) ** 2 + (z - lastZ) ** 2 + (y - lastY) ** 2 < 16) return
-      lastX = x
-      lastY = y
-      lastZ = z
-      const plan = panorama && y > 520
-      const radius2 = radius * radius - Math.max(0, y - 17) ** 2
-      let changed = false
-      for (const c of cells) {
-        const active = plan || (y < reach + 17 && (c.x - x) ** 2 + (c.z - z) ** 2 <= radius2)
-        if (active !== c.active) {
-          c.active = active
-          changed = true
-        }
-      }
-      if (!changed) return
+    return rangeUpdater(cells, reach, radius, panorama, () => {
       let count = 0
       for (const c of cells) {
         if (!c.active) continue
@@ -119,10 +126,35 @@ export class Batch {
       mesh.count = count
       if (!count) return
       for (const stream of streams) {
+        stats?.sample('vegetationBytes', count * stream.itemSize * stream.array.BYTES_PER_ELEMENT)
         stream.clearUpdateRanges()
         stream.addUpdateRange(0, count * stream.itemSize)
         stream.needsUpdate = true
       }
+    })
+  }
+}
+
+function rangeUpdater(cells, reach, radius, panorama, repack) {
+  let lastX = Infinity,
+    lastZ = Infinity,
+    lastY = Infinity
+  return ({ x, y, z }) => {
+    if ((x - lastX) ** 2 + (z - lastZ) ** 2 + (y - lastY) ** 2 < 16) return
+    lastX = x
+    lastY = y
+    lastZ = z
+    const plan = panorama && y > 520
+    const radius2 = radius * radius - Math.max(0, y - 17) ** 2
+    let changed = false
+    for (const c of cells) {
+      const active = plan || (y < reach + 17 && (c.x - x) ** 2 + (c.z - z) ** 2 <= radius2)
+      if (active !== c.active) {
+        c.active = active
+        if (c.mesh) c.mesh.visible = active
+        changed = true
+      }
     }
+    if (changed) repack?.()
   }
 }

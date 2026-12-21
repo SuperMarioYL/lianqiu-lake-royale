@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { dusk } from './daylight.js'
-import { wetness } from './rainlight.js'
+import { dusk, wetness } from './sky-state.js'
 
 // Surface channels travel with the bones so the weave stays in the fabric
 // while the lighting and the reflections respond in world space.

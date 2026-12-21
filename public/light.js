@@ -1,10 +1,11 @@
+import { stats } from './performance.js'
 import * as T from 'three'
 import { sunDirection, amber, dusk } from './daylight.js'
 import { rain, wetness } from './rainlight.js'
 
 // Capture the actual campus for metalwork and curved glazing. Only the static
 // environment is visible at this point, so there are no cars baked into the sky.
-export function captureCampus(renderer, scene, shore, quality) {
+export async function captureCampus(renderer, scene, shore, quality, checkpoint, own) {
   const rt = new T.WebGLCubeRenderTarget(quality === 'high' ? 256 : 128, { type: T.HalfFloatType })
   const probe = new T.CubeCamera(0.25, 340, rt)
   probe.position.set(-4, 4, 27)
@@ -14,10 +15,24 @@ export function captureCampus(renderer, scene, shore, quality) {
     shore.setQuality('low')
     renderer.autoClear = true
     renderer.shadowMap.needsUpdate = true
-    probe.update(renderer, scene)
-    const result = pmrem.fromCubemap(rt.texture)
+    // Render the same six CubeCamera faces, yielding between submissions.
+    // The target has no mipmaps and is only sampled after all faces are ready.
+    probe.updateMatrixWorld()
+    probe.coordinateSystem = renderer.coordinateSystem
+    probe.updateCoordinateSystem()
+    renderer.setRenderTarget(rt, 0)
+    await renderer.compileAsync(scene, probe.children[0])
+    for (const [face, camera] of probe.children.entries()) {
+      await checkpoint(true)
+      renderer.setRenderTarget(rt, face)
+      renderer.render(scene, camera)
+    }
+    renderer.setRenderTarget(null)
+    await checkpoint(true)
+    const result = own(pmrem.fromCubemap(rt.texture))
     scene.environment = result.texture
   } finally {
+    renderer.setRenderTarget(null)
     shore.setQuality(quality)
     renderer.autoClear = clear
     rt.dispose()
@@ -319,7 +334,10 @@ export function lighting(renderer, sun) {
   function draw(scene, camera) {
     renderer.setRenderTarget(enabled ? target : null)
     renderer.clear()
+    const start = stats && performance.now()
     renderer.render(scene, camera)
+    const post = stats && performance.now()
+    if (stats) stats.sample('worldIncludingLake', post - start)
     if (!enabled) return
     const p = camera.projectionMatrix.elements
     u.rayScale.value.set(1 / p[0], 1 / p[5])
@@ -350,6 +368,28 @@ export function lighting(renderer, sun) {
     renderer.render(diffuse, screen)
     renderer.setRenderTarget(null)
     renderer.render(final, screen)
+    if (stats) stats.sample('post', performance.now() - post)
   }
-  return { resize, draw, available }
+  async function prepare(scene, camera) {
+    if (!enabled) return renderer.compileAsync(scene, camera)
+    // Offscreen lighting uses linear output. Compiling for the default
+    // framebuffer would leave the HDR variants to block the first draw.
+    renderer.setRenderTarget(target)
+    try {
+      await Promise.all([
+        renderer.compileAsync(scene, camera),
+        renderer.compileAsync(shade, screen),
+        renderer.compileAsync(diffuse, screen),
+      ])
+    } finally {
+      renderer.setRenderTarget(null)
+    }
+    await renderer.compileAsync(final, screen)
+  }
+  function dispose() {
+    for (const rt of [target, ao, bloomA, bloomB]) rt.dispose()
+    for (const pass of [shade, final, diffuse]) pass.material.dispose()
+    plane.dispose()
+  }
+  return { resize, draw, prepare, available, dispose }
 }

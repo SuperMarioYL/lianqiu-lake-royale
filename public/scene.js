@@ -1,3 +1,5 @@
+import { buildBudget, SceneResources } from './startup.js'
+import { stats, gpuTimer } from './performance.js'
 import { alignCamera } from './match-camera.js'
 import { buildDrizzle } from './drizzle.js'
 import { buildRoadside } from './roadside.js'
@@ -18,6 +20,7 @@ import { buildCascade } from './cascade.js'
 import { buildGarden } from './garden.js'
 import { buildSummitGarden } from './summit-garden.js'
 import { buildArchitecture } from './architecture.js'
+import { loadPaving } from './paving-pack.js'
 import { buildShore } from './shore.js'
 import { buildings, obstacles, trace, groundY, isWater } from './world.js'
 import { createViewModel } from './avatars.js'
@@ -54,7 +57,6 @@ import { CAPACITY, EYE, RELOAD, dashWeight } from './motion.js'
 
 const ease = (a, b, t) => a + (b - a) * t
 const damp = (rate, dt) => 1 - Math.exp(-dt * rate)
-const clockFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 function addLights(scene, view = false) {
   const sun = new T.DirectionalLight(0xffebcb, view ? 1.8 : 3.55)
@@ -180,20 +182,43 @@ function runnerShadows(scene, capacity) {
   }
 }
 
-export async function createScene(canvas, quality, progress, { still = false } = {}) {
+export async function createScene(canvas, quality, progress, options = {}) {
+  const resources = new SceneResources()
+  try {
+    const scene = await buildScene(canvas, quality, progress, options, resources.own)
+    scene.dispose = resources.dispose
+    return scene
+  } catch (error) {
+    resources.dispose()
+    throw error
+  }
+}
+
+async function buildScene(
+  canvas,
+  quality,
+  progress,
+  { still = false, signal = new AbortController().signal },
+  own,
+) {
+  const checkpoint = buildBudget(signal)
   const start = performance.now()
-  const report = new URLSearchParams(location.search).has('stats')
   function step(n, label) {
-    if (report) console.info('Campus build', label, Math.round(performance.now() - start), 'ms')
+    if (stats) console.info('Campus build', label, Math.round(performance.now() - start), 'ms')
+    stats?.mark('stage' + n)
     progress(n, label)
   }
-  const textures = loadSurfaces()
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: false,
     powerPreference: 'high-performance',
   })
+  own(renderer)
+  const gl = renderer.getContext()
+  if (gl.isContextLost()) throw new Error('WebGL context lost')
+  const timer = stats && gpuTimer(gl)
+  if (timer) own(timer)
   renderer.autoClear = false
   renderer.info.autoReset = false
   renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -206,72 +231,119 @@ export async function createScene(canvas, quality, progress, { still = false } =
   if (model) hands.add(model.root)
   scene.fog = new T.Fog(0xc1daea, 102, 645)
   const sun = addLights(scene)
-  const light = lighting(renderer, sun)
+  const light = own(lighting(renderer, sun))
+  own(sun.shadow)
   scene.add(sun.target)
   const handLight = addLights(view, true)
   const viewRotation = new T.Quaternion()
 
-  await textures
+  step(10, '载入材质和地表数据')
+  const [loaded, paving] = await Promise.all([loadSurfaces(own, signal), loadPaving(signal)])
+  signal.throwIfAborted()
+  Object.assign(finishes, loaded)
+  own({
+    dispose() {
+      for (const key of Object.keys(loaded)) if (finishes[key] === loaded[key]) delete finishes[key]
+    },
+  })
+  for (const texture of Object.values(paving)) own(texture)
+  // Submit the large texture transfers before the first environment pass.
+  // The GPU can process them while the CPU builds the geometry.
+  step(14, '上传地表与材质贴图')
+  await checkpoint(true)
+  for (const texture of Object.values(paving)) {
+    renderer.initTexture(texture)
+    await checkpoint(true)
+  }
+  for (const surface of Object.values(loaded)) {
+    for (const texture of surface.isTexture ? [surface] : Object.values(surface)) {
+      if (texture) renderer.initTexture(texture)
+      await checkpoint()
+    }
+  }
   const sky = finishes.sky
   scene.background = sky
   scene.environment = view.environment = sky
   scene.environmentIntensity = 0.42
   view.environmentIntensity = 0.52
   step(18, '铺设湖岸与跨湖桥')
-  await clockFrame()
-  const shore = buildShore(scene, { quality, buildings })
+  await checkpoint(true)
+  const shore = await buildShore(scene, { quality, buildings, paving, checkpoint, own })
   step(32, '构建园区建筑')
-  await clockFrame()
-  buildArchitecture(scene, buildings)
+  await checkpoint(true)
+  await buildArchitecture(scene, buildings, checkpoint)
+  await checkpoint()
   buildLandmarks(scene, buildings)
+  await checkpoint()
   buildHalls(scene, buildings)
+  await checkpoint()
   const bridgeLimit = buildBridges(scene)
+  await checkpoint()
   buildPromenade(scene)
+  await checkpoint()
   buildForecourt(scene)
+  await checkpoint()
   buildIsland(scene, buildings)
+  await checkpoint()
   buildIslet(scene)
+  await checkpoint()
   buildWaterTown(scene, buildings)
+  await checkpoint()
   const plateau = buildPlateau(scene, buildings)
   step(47, '种植街树与花木')
-  await clockFrame()
+  await checkpoint(true)
   buildSummitGarden(scene)
-  const garden = buildGarden(scene, obstacles)
+  await checkpoint()
+  const garden = await buildGarden(scene, obstacles, checkpoint)
+  await checkpoint()
   const edges = buildRoadside(scene)
+  await checkpoint()
   const drops = buildDrizzle(scene)
+  await checkpoint()
   const cascade = buildCascade(scene, buildings)
   border(scene)
-  step(61, '布置街道与载具')
-  await clockFrame()
+  step(61, '生成园区环境倒影')
+  await checkpoint(true)
   renderer.shadowMap.enabled = quality !== 'low'
   renderer.shadowMap.autoUpdate = false
-  if (light.available && quality !== 'low') captureCampus(renderer, scene, shore, quality)
+  if (light.available && quality !== 'low') {
+    await captureCampus(renderer, scene, shore, quality, checkpoint, own)
+  }
   step(71, '准备角色与车辆')
-  await clockFrame()
+  await checkpoint(true)
   scene.environmentIntensity = 0.63
   view.environment = scene.environment
   const setLight = daylight(scene, view, sun, sky)
   const parked = createCars()
   const factories = [createCar, createLuxeed, createMaextro, createV9]
-  const cars = parked.map(({ id }) =>
-    isMotorcycle(id) ? createMotorcycle(id) : factories[id % factories.length](id),
-  )
+  const cars = []
+  for (const { id } of parked) {
+    await checkpoint()
+    cars.push(isMotorcycle(id) ? createMotorcycle(id) : factories[id % factories.length](id))
+  }
   cars.forEach((c) => scene.add(c.root))
   const bikeLights = still
     ? []
     : parked.filter((p) => isMotorcycle(p.id)).map(({ id }) => ({ id, draw: createBikeLight(scene) }))
   shore.excludeRain(drops.root)
-  const reflectRoad = roadReflections(renderer, scene, shore.land, shore.lake)
+  const reflectRoad = roadReflections(renderer, scene, shore.land, shore.lake, own)
   const ferry = still ? null : skyFerry(scene)
   const supplies = still ? null : createSupplyDrops(scene)
   const gates = still ? null : createRaceGates(scene, courses)
   const showCrew = still ? null : crewTags(document.getElementById('crewTags'))
-  const actors = Array.from({ length: still ? 0 : SEATS }, (_, index) => createActor(index, scene))
+  const actors = []
+  if (!still) {
+    for (let i = 0; i < SEATS; i++) {
+      await checkpoint()
+      actors.push(createActor(i, scene))
+    }
+  }
   const crew = still ? null : createCarCrew(cars, actors)
   const platform = buildCourt(scene, [...cars, ...actors.slice(0, 1)])
   // Moving objects have contact shadows and must never bake into the sun map.
   for (const a of [...cars, ...actors]) a.root.traverse((o) => (o.castShadow = false))
   const contact = runnerShadows(scene, actors.length)
-  const shadow = still ? null : movingShadow(scene, renderer)
+  const shadow = still ? null : movingShadow(scene, renderer, own)
   const remotePoint = new T.Vector3()
   const fx = createEffects(scene, (id) => {
     const actor = actors.find((a) => a.id === id && a.root.visible && a.mode === 'ground')
@@ -292,6 +364,7 @@ export async function createScene(canvas, quality, progress, { still = false } =
   let mySpeed = 0,
     lastX,
     lastZ
+  let lastWidth, lastHeight, lastRatio, lastQuality
   function resize() {
     const w = Math.max(1, canvas.clientWidth),
       h = Math.max(1, canvas.clientHeight)
@@ -302,12 +375,19 @@ export async function createScene(canvas, quality, progress, { still = false } =
     // Inspection views draw on demand. Spend their spare frame budget on
     // subpixel railings, mullions and roof edges at normal desktop density.
     const ratio = still ? Math.max(1.65, devicePixelRatio) : devicePixelRatio
-    renderer.setPixelRatio(Math.min(ratio, Math.sqrt(pixels / (w * h))) * scale)
-    renderer.setSize(w, h, false)
+    const pixelRatio = Math.min(ratio, Math.sqrt(pixels / (w * h))) * scale
+    const changed = w !== lastWidth || h !== lastHeight || pixelRatio !== lastRatio
+    if (!changed && quality === lastQuality) return
+    if (changed) renderer.setDrawingBufferSize(w, h, pixelRatio)
+    lastWidth = w
+    lastHeight = h
+    lastRatio = pixelRatio
+    lastQuality = quality
     light.resize(quality)
     renderer.shadowMap.needsUpdate = true
   }
   function setQuality(q) {
+    if (lastQuality === q && scale === 1) return resize()
     quality = q
     scale = 1
     ms = count = 0
@@ -316,23 +396,27 @@ export async function createScene(canvas, quality, progress, { still = false } =
     resize()
   }
   setQuality(quality)
-  window.addEventListener('resize', resize)
   step(78, '准备光影与水面')
-  await clockFrame()
+  await checkpoint(true)
   camera.position.set(1, 7, 79)
   camera.lookAt(2, 6, -45)
-  // Let the browser queue world and foreground programs together. The first
-  // actual draw waits for only what it sees, not every hidden detail mesh.
-  renderer.compile(scene, camera)
-  if (!still) renderer.compile(view, hands)
+  const programs = []
+  if (!still) programs.push(renderer.compileAsync(view, hands))
+  programs.push(light.prepare(scene, camera))
+  await Promise.all(programs)
   step(87, '绘制湖岸与环境倒影')
-  await clockFrame()
+  await checkpoint(true)
   setLight(Date.now())
   for (const car of cars) car.root.visible = false
   for (const actor of actors) actor.root.visible = false
   shore.update(0, camera, [])
   edges.update(camera)
   light.draw(scene, camera)
+  signal.throwIfAborted()
+  if (gl.isContextLost()) throw new Error('WebGL context lost')
+  resize()
+  window.addEventListener('resize', resize)
+  own({ dispose: () => window.removeEventListener('resize', resize) })
   step(95, '进入练秋湖')
 
   // Centre the sun map on the visible district. The inset keeps the shadow
@@ -372,8 +456,33 @@ export async function createScene(canvas, quality, progress, { still = false } =
       sun.target.position.copy(shadowCenter)
       renderer.shadowMap.needsUpdate = true
     }
-    reflectRoad(camera, quality, platform.visible, drops.root)
-    light.draw(scene, camera)
+    // All transforms are final, including the rider's current parent. Only
+    // the camera, culling and render target change during reflection passes.
+    const begin = stats && performance.now()
+    scene.updateMatrixWorld()
+    const updated = stats && performance.now()
+    scene.matrixWorldAutoUpdate = false
+    const query = timer?.start()
+    try {
+      reflectRoad(camera, quality, platform.visible, drops.root)
+      if (stats) {
+        stats.sample('transforms', updated - begin)
+        stats.sample('road', performance.now() - updated)
+      }
+      light.draw(scene, camera)
+    } finally {
+      scene.matrixWorldAutoUpdate = true
+      if (query) timer.stop()
+    }
+    if (stats) {
+      Object.assign(stats.resources, renderer.info.memory, {
+        width: gl.drawingBufferWidth,
+        height: gl.drawingBufferHeight,
+        scale,
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+      })
+    }
   }
 
   function event(e, me) {
@@ -535,7 +644,7 @@ export async function createScene(canvas, quality, progress, { still = false } =
     withRiderView(onboard ? local : null, () => drawWorld(time, me.flight === 'plane'))
     if (foreground) drawView()
     showCrew(camera, me, state)
-    if (!document.hidden && !passive) {
+    if (!document.hidden && !passive && !stats?.fixed) {
       ms += dt * 1000
       count++
       if (count >= 65) {
@@ -690,6 +799,9 @@ export async function createScene(canvas, quality, progress, { still = false } =
     preview,
     resize,
     requestPhoto,
+    get lost() {
+      return gl.isContextLost()
+    },
     get triangles() {
       return renderer.info.render.triangles
     },

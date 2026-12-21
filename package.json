@@ -7,6 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
+    "build:world": "node tools/build-world.js",
+    "prestart": "npm run build:world",
+    "predev": "npm run build:world",
     "dev": "node server/index.js",
     "start": "node server/index.js",
     "test": "node --test tests/*.test.js",

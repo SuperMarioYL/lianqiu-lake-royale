@@ -1,10 +1,11 @@
+import { wetness } from './sky-state.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { bridgeAt, bridgeHeight } from './lake.js'
 import { northArch, northAlong, northGrade, northHeight, onNorthDeck } from './north-arch.js'
 import { terrainAt } from './terrain.js'
 
-export const wetness = { value: 0 }
+export { wetness }
 export const rain = { value: 0 }
 export const streetMirror = {
   uRain: rain,
@@ -44,7 +45,7 @@ export function pavementPlane(x, y, z, result) {
   return result.set(-pitch, 1, 0, pitch * x - height).multiplyScalar(1 / Math.hypot(1, pitch))
 }
 
-export function roadReflections(renderer, scene, land, lake) {
+export function roadReflections(renderer, scene, land, lake, own) {
   streetMirror.uMirrorMix.value = 0
   streetMirror.uStreetImage.value = null
   if (!renderer.extensions.has('EXT_color_buffer_float')) return () => {}
@@ -53,6 +54,13 @@ export function roadReflections(renderer, scene, land, lake) {
     textureHeight: 448,
     clipBias: 0.001,
     multisample: 0,
+  })
+  own(probe)
+  own(probe.geometry)
+  own({
+    dispose() {
+      streetMirror.uStreetImage.value = null
+    },
   })
   const normal = new T.Vector3(),
     front = new T.Vector3(0, 0, 1)

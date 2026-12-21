@@ -301,12 +301,12 @@ export class Sound {
     this.syncOutput()
   }
 
-  unlock() {
+  unlock(context) {
     this.active = true
     if (!this.enabled || !globalThis.AudioContext) return
     try {
       if (!this.ctx) {
-        const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }))
+        const ctx = (this.ctx = context ?? new AudioContext({ latencyHint: 'interactive' }))
         const bus = (this.bus = ctx.createDynamicsCompressor())
         bus.threshold.value = -14
         bus.knee.value = 9

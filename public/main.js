@@ -1,27 +1,22 @@
-import { StartupBudget } from './startup.js'
+import { stats as metrics } from './performance.js'
+import { SceneSlot, StartupBudget } from './startup.js'
 import { shots, overview } from './viewpoints.js'
-import { aerial } from './aerial.js'
 import { vehicleSpec, isMotorcycle } from './fleet.js'
 import { icon } from './icons.js'
 import { Controls } from './controls.js'
-import { Sound } from './audio.js'
-import { drawHUD, eventHUD, resetHUD, notice, setupMap, followAlly, markSupply } from './hud.js'
 import { Connection } from './connection.js'
-import { carrierAt } from './airborne.js'
-import { LocalPrediction } from './prediction.js'
 import { RemoteTimeline } from './timeline.js'
 import { partyUI } from './party.js'
-import { raceHUD } from './race-hud.js'
 import { supplyGuide } from './supply-guide.js'
 import { supplySpec } from './supplies.js'
-import { createScene } from './scene.js'
 import { characterById, characters } from './characters.js'
 import { characterPicker } from './character-picker.js'
 
 const $ = (id) => document.getElementById(id)
 const canvas = $('view')
-const sound = new Sound()
+let sound, hud, races, prediction, carrierAt
 const budget = new StartupBudget()
+const builds = new SceneSlot()
 const coarse = matchMedia('(pointer:coarse)').matches
 const titles = {
   identity: '编辑昵称',
@@ -33,7 +28,6 @@ const titles = {
   scores: '实时战绩',
   atlas: '练秋湖地图',
 }
-const statsMode = new URLSearchParams(location.search).has('stats')
 const climates = { clear: '晴', wet: '雨后', rain: '小雨', auto: '时段变化' }
 const nextWeather = (mode) => ({ clear: 'wet', wet: 'rain', rain: 'auto', auto: 'clear' })[mode]
 let settings = {
@@ -50,7 +44,6 @@ try {
 settings.character = (characterById(settings.character) ?? characters[0]).id
 let panel = null,
   scene,
-  sceneTask,
   connection,
   state,
   me
@@ -64,7 +57,6 @@ let helmet = false,
   closeFlight = false,
   receivedAt = 0,
   renderTime = 0
-const prediction = new LocalPrediction()
 const timeline = new RemoteTimeline()
 const picker = characterPicker(settings.character, (id) => {
   settings.character = id
@@ -77,10 +69,8 @@ function send(message) {
   }
   return true
 }
-const party = partyUI({ send, launch, showPanel, toast, follow: followAlly })
-const races = raceHUD({ send, showPanel, markDrop: markSupply })
-const supplies = supplyGuide({ markSupply, showPanel })
-setupMap({ onCourse: races.follow, onWaypoint: party.waypoint })
+const party = partyUI({ send, launch, showPanel, toast, follow: (player) => hud.followAlly(player) })
+const supplies = supplyGuide({ markSupply: (item) => hud.markSupply(item), showPanel })
 
 const controls = new Controls(canvas, {
   onMenu: () => showPanel(panel ? null : 'settings'),
@@ -91,7 +81,7 @@ const controls = new Controls(canvas, {
       helmet = !helmet
     } else if (me?.car == null) {
       switchView()
-      notice(settings.third ? '第三人称' : '第一人称')
+      hud?.notice(settings.third ? '第三人称' : '第一人称')
     }
   },
   onPanel: (p) => showPanel(panel === p ? null : p),
@@ -109,7 +99,7 @@ function apply() {
   $('sound').setAttribute('aria-label', $('sound').title)
   $('rainSwitch').textContent = climates[settings.weather]
   $('audioSwitch').textContent = settings.audio ? '开启' : '关闭'
-  sound.setEnabled(settings.audio)
+  sound?.setEnabled(settings.audio)
   $('sensitivity').value = settings.sensitivity
   $('sensitivity').nextElementSibling.textContent = settings.sensitivity + '%'
   controls.sensitivity = settings.sensitivity / 100
@@ -131,7 +121,7 @@ function toast(message, duration = 2400) {
 }
 function showPanel(p) {
   panel = p
-  sound.setPaused(!!panel || reconnecting)
+  sound?.setPaused(!!panel || reconnecting)
   $('overlay').hidden = !p
   for (const id in titles) $(id).hidden = id !== p
   controls.enabled = playing && !p && !reconnecting
@@ -151,7 +141,7 @@ function showPanel(p) {
     $('nickname').select()
   }
   if (p === 'invite') party.open()
-  if (p === 'challenges') races.open()
+  if (p === 'challenges') races?.open()
   if (p === 'supplies') supplies.open(state, me)
 }
 for (const el of document.querySelectorAll('[data-panel]')) el.onclick = () => showPanel(el.dataset.panel)
@@ -230,6 +220,7 @@ function clock() {
   if (!active) $('clock').textContent = '北京时间 ' + formatter.format(Date.now() + skew)
 }
 apply()
+metrics?.mark('menu')
 clock()
 status()
 setInterval(clock, 1000)
@@ -240,6 +231,7 @@ function progress(n, message) {
   $('loadingText').textContent = message
 }
 function leave(reason) {
+  builds.cancel()
   budget.ready()
   if (touring) {
     drag = null
@@ -259,7 +251,7 @@ function leave(reason) {
   controls.enabled = false
   connection?.close()
   connection = null
-  sound.stop()
+  sound?.stop()
   scene?.reset()
   controls.setFlight(null)
   helmet = closeFlight = false
@@ -267,14 +259,36 @@ function leave(reason) {
   $('home').hidden = false
   $('hud').hidden = $('loading').hidden = true
   if (me) party.reset()
-  races.reset()
-  prediction.reset()
+  races?.reset()
+  prediction?.reset()
   timeline.reset()
   state = me = null
   showPanel(null)
   if (reason) toast(reason, 5000)
   status()
 }
+// A restored WebGL context cannot recover the contents of the baked targets.
+// Keep user settings and the lobby, then rebuild the world on the next entry.
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault()
+  metrics?.sample('contextLost', 1)
+  if (active) leave('图形设备已重置，恢复后请重新进入')
+  scene?.dispose()
+  scene = null
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  metrics?.sample('contextRestored', 1)
+  toast('图形设备已恢复，可以重新进入')
+})
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) return
+  serial++
+  builds.cancel()
+  sound?.stop()
+  scene?.dispose()
+  picker.dispose()
+})
+
 function receive(packet, id) {
   const player = packet.players.find((p) => p.id === id)
   if (!player) return
@@ -293,15 +307,16 @@ function receive(packet, id) {
     if (me?.flight !== 'dive' || player.flight !== 'glide') closeFlight = false
     if (me?.flight && !player.flight) {
       controls.pitch = Math.max(-0.45, Math.min(0.45, controls.pitch))
-      notice('安全着陆')
+      hud.notice('安全着陆')
     }
   }
   if (!playing) {
+    metrics?.mark('snapshot')
     playing = true
     $('loading').hidden = true
     $('hud').hidden = false
     document.body.classList.add('ingame')
-    resetHUD()
+    hud.resetHUD()
     canvas.focus()
   }
 
@@ -325,11 +340,11 @@ function receive(packet, id) {
       prediction.reset()
       if (prior && prior.id !== id) {
         scene.reset()
-        resetHUD()
+        hud.resetHUD()
       }
     }
   }
-  if (state && packet.reset !== state.reset) notice('战绩已更新')
+  if (state && packet.reset !== state.reset) hud.notice('战绩已更新')
   me = player
   state = packet
   timeline.push(state, receivedAt)
@@ -347,10 +362,10 @@ function receive(packet, id) {
     packet.cars[me.car].driver === me.id &&
     oldDriver !== me.id
   )
-    notice('你已接管驾驶')
+    hud.notice('你已接管驾驶')
   for (const e of packet.events) {
     scene.event(e, me)
-    eventHUD(e, me, state)
+    hud.eventHUD(e, me, state)
     races.event(e, me)
     sound.event(e, me)
     if (e.id === id && e.type === 'task') sound.cue('task')
@@ -366,7 +381,7 @@ let touring = false,
 const requested = new URLSearchParams(location.search).get('light')
 const climate = new URLSearchParams(location.search).get('weather')
 const orbit = {
-  plan: aerial(canvas),
+  plan: null,
   weather: Object.hasOwn(climates, climate) ? climate : settings.weather,
   yaw: 0,
   pitch: 0,
@@ -558,18 +573,61 @@ $('supplyPreview').onclick = () => {
 }
 async function launch(preview, options = {}) {
   if (active) return
+  if (metrics) delete metrics.marks.ready
+  metrics?.mark('launch')
+  metrics?.frame(0, 'start')
   active = true
-  if (!preview) sound.unlock()
+  // Keep activation in the click handler, including squad joins on a cold cache.
+  let context
+  if (!preview && settings.audio && window.AudioContext) {
+    try {
+      context = new AudioContext({ latencyHint: 'interactive' })
+    } catch {
+      // An unavailable output device must not prevent entry.
+    }
+  }
   const ticket = ++serial
   stamp = frames = 0
   $('home').hidden = true
   $('loading').hidden = false
   progress(6, '正在加载练秋湖')
   try {
-    if (!sceneTask) budget.start()
-    sceneTask ??= createScene(canvas, settings.quality, progress)
-    scene = await sceneTask
+    if (!scene) budget.start()
+    const [runtime, mode] = await Promise.all([
+      import('./scene.js'),
+      preview ? import('./aerial.js') : import('./gameplay.js'),
+    ])
     if (serial !== ticket) return
+    if (preview) orbit.plan ??= mode.aerial(canvas)
+    else {
+      if (!hud) {
+        ;({ sound, hud, races, prediction, carrierAt } = mode.prepareGame({
+          send,
+          showPanel,
+          onWaypoint: party.waypoint,
+        }))
+      }
+      sound.setEnabled(settings.audio)
+      sound.unlock(context)
+      context = null
+    }
+    if (!scene) {
+      const next = await builds.load((signal) =>
+        runtime.createScene(
+          canvas,
+          settings.quality,
+          (n, label) => {
+            if (!signal.aborted) progress(n, label)
+          },
+          { signal },
+        ),
+      )
+      if (serial !== ticket) {
+        next.dispose()
+        return
+      }
+      scene = next
+    }
     scene.setQuality(settings.quality)
     if (preview) {
       touring = true
@@ -597,9 +655,11 @@ async function launch(preview, options = {}) {
       failed: leave,
     })
   } catch (err) {
+    if (serial !== ticket) return
     console.error(err)
-    sceneTask = null
-    if (serial === ticket) leave('无法启动 3D 场景，请检查浏览器 WebGL 2 支持')
+    leave('世界加载失败，请检查网络和 WebGL 2 支持后重试')
+  } finally {
+    context?.close().catch(() => {})
   }
 }
 
@@ -653,21 +713,30 @@ setInterval(() => {
 let frames = 0,
   stamp = 0,
   stats = ''
+function frameReady() {
+  if (metrics && !metrics.marks.ready && !scene.lost) metrics.mark('ready')
+  budget.ready()
+}
+
 function animate(time) {
   if (!active && !panel) picker.draw(time)
   // Timed input, snapshots and reconnect timers continue independently.
   const passive = (playing || touring) && budget.yielding(time, controls.interacting)
   if (passive && time - prevTime < 100) {
+    metrics?.frame(time, 'passive')
     requestAnimationFrame(animate)
     return
   }
   const dt = Math.min(0.09, Math.max(0.001, (time - prevTime) * 0.001))
   prevTime = time
+  if (metrics && (playing || touring)) {
+    metrics.frame(time, document.hidden ? 'hidden' : passive ? 'passive' : scene.lost ? 'lost' : 'active')
+  }
   if (touring) {
     try {
       scene.preview(shots[shot], time * 0.001, orbit)
-      budget.ready()
-      if (statsMode) {
+      frameReady()
+      if (metrics) {
         if (!stamp) stamp = time
         if (++frames >= 30) {
           $('meter').textContent =
@@ -701,13 +770,13 @@ function animate(time) {
         helmet,
         passive,
       )
-      budget.ready()
-      if (statsMode && ++frames >= 30) {
+      frameReady()
+      if (metrics && ++frames >= 30) {
         stats = Math.round((frames * 1000) / (time - stamp)) + ' FPS · ' + scene.calls + ' calls'
         frames = 0
         stamp = time
       }
-      drawHUD(player, view, controls, connection, stats, closeFlight, renderTime)
+      hud.drawHUD(player, view, controls, connection, stats, closeFlight, renderTime)
       races.draw(player, renderTime)
       sound.update(dt, player, view.cars[player.car], renderTime)
     } catch (error) {

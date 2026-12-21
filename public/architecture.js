@@ -201,7 +201,7 @@ function arch(b, x, y, z, width, rise, frame, tint, segments, bay) {
   b.trim(x, y + rise + trim * 0.53, z, trim * 1.6, trim * 1.5, depth + 0.047, frame)
 }
 
-export function buildArchitecture(scene, buildings) {
+export async function buildArchitecture(scene, buildings, checkpoint) {
   const group = new THREE.Group()
   group.name = 'campus'
   const materials = {
@@ -213,6 +213,7 @@ export function buildArchitecture(scene, buildings) {
   for (const material of [materials.metal, materials.trim, materials.stone]) wallLighting(material)
   const blocks = new Map()
   for (const [seed, building] of buildings.entries()) {
+    await checkpoint()
     if (building.custom && !['arcstation', 'gables', 'shell', 'rotunda'].includes(building.style)) continue
     const { x, z } = building
     const key = Math.round(x / 184) + ':' + Math.round(z / 184)
@@ -236,7 +237,10 @@ export function buildArchitecture(scene, buildings) {
     terraceBlock(block, building, block.lotIndex, entrance, arch)
     crown(block, building)
   }
-  for (const block of blocks.values()) block.addTo(group)
+  for (const block of blocks.values()) {
+    block.addTo(group)
+    await checkpoint()
+  }
   scene.add(group)
   return group
 }

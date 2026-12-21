@@ -44,6 +44,7 @@ jobs:
           trap 'docker logs lake; docker rm -f lake' EXIT
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:4173/status
           curl -fsSI --fail-early http://127.0.0.1:4173/{,vendor/build/three.module.js,vendor/invite.js,character-picker.js,mascots.js}
+          node tools/verify-world.js
           docker stop --timeout 5 lake
           test "$(docker inspect -f '{{.State.ExitCode}}' lake)" = 0
 

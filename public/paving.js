@@ -9,7 +9,7 @@ import { bankCrossings, shores, tramOpening } from './lake.js'
 // than a painted image. Fine seams, tread wear and puddles are in metres.
 export const atlas = { w: 1216, h: 3328, left: -456, top: -1590, metresPerPixel: 0.75 }
 const avenue = streets.find((p) => p.kind === 'boulevard')
-function texture(data) {
+export function pavingTexture(data) {
   const map = new T.DataTexture(data, atlas.w, atlas.h)
   map.minFilter = map.magFilter = T.LinearFilter
   map.needsUpdate = true
@@ -179,7 +179,7 @@ export function streetsMap(obstacles) {
       lanes[i + 2] = Math.min(255, lanes[i + 2] + Math.round(l * 255))
     })
   }
-  return { routes: texture(data), lanes: texture(lanes) }
+  return { routes: pavingTexture(data), lanes: pavingTexture(lanes) }
 }
 function fillPolygon(data, ring, red, height, tint) {
   const { w, h, left, top, metresPerPixel: s } = atlas
@@ -241,7 +241,7 @@ export function contactMap(buildings, obstacles) {
       })
     }
   }
-  return texture(data)
+  return pavingTexture(data)
 }
 
 // A periodic texture shared by the stone, turf and water. Each channel is

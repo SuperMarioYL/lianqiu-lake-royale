@@ -6,9 +6,10 @@ import { rain } from './rainlight.js'
 // The large static shadow map is cached. Draw a small moving silhouette
 // for the local character and bike without rendering the campus again.
 // The proxy meshes share the animated skeletons and geometry of the caster.
-export function movingShadow(scene, renderer) {
+export function movingShadow(scene, renderer, own) {
   const size = 384
   const texture = new T.WebGLRenderTarget(size, size, { depthBuffer: false })
+  own(texture)
   const mask = new T.Scene()
   const camera = new T.OrthographicCamera(-3.2, 3.2, 3.2, -3.2, 0.05, 20)
   const ink = new T.MeshBasicMaterial({ side: T.DoubleSide, depthTest: false, depthWrite: false })

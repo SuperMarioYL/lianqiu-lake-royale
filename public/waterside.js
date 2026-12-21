@@ -1,12 +1,12 @@
+import { stats } from './performance.js'
 import { streetMirror, reflectionUniforms, wetFinish, rain } from './rainlight.js'
 import { amber, dusk, sunDirection } from './daylight.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { obstacles } from './world.js'
 import { pointAt, ringRoad } from './paths.js'
 import { shores, banksAt, bankCrossings, isWater, bridges, bridgeZ, roadBridges, deckY } from './lake.js'
 import { lagoons } from './districts.js'
-import { atlas, contactMap, streetsMap, pavingGrain, pavingGLSL } from './paving.js'
+import { atlas, pavingGrain, pavingGLSL } from './paving.js'
 import { railCrossings, railPaint } from './rail-crossings.js'
 import { fields } from './terrain.js'
 import { arcade, arcadeRoof } from './arcade-site.js'
@@ -235,9 +235,8 @@ function lakeOutline() {
   })
 }
 
-function promenade(grain, contact, aggregate, time) {
+function promenade(grain, { routes, lanes, contact }, aggregate, time) {
   const mat = new T.MeshStandardMaterial({ roughness: 0.88 })
-  const { routes, lanes } = streetsMap(obstacles)
   const railBoxes = railCrossings.map((s) => new T.Vector4(s.x, s.z, s.nx, s.nz))
   const roadSides = railCrossings.map((s) => new T.Vector4(s.sx, s.sz, s.half, Number(s.main)))
   mat.onBeforeCompile = (shader) => {
@@ -774,9 +773,9 @@ function floatingLeaves(scene, time) {
   scene.add(mesh)
 }
 
-export function addWaterfront(scene, buildings) {
+export function addWaterfront(scene, buildings, paving) {
   const grain = pavingGrain
-  const contact = contactMap(buildings, obstacles)
+  const { contact } = paving
   const aggregate = aggregateMap()
   const lake = new Reflector(new T.ShapeGeometry(lakeOutline()), {
     shader: waterShader,
@@ -802,7 +801,7 @@ export function addWaterfront(scene, buildings) {
   uniforms.uBank.value = bankTexture(buildings, 75)
   uniforms.uEast.value = bankTexture(buildings, -800)
   uniforms.uContact.value = contact
-  const land = promenade(grain, contact, aggregate, uniforms.uTime)
+  const land = promenade(grain, paving, aggregate, uniforms.uTime)
   scene.add(land)
   // The low preset uses the shoreline height atlas instead of a second camera.
   const mirror = lake.onBeforeRender
@@ -862,6 +861,7 @@ export function addWaterfront(scene, buildings) {
     } finally {
       if (particles) particles.visible = show
     }
+    if (stats) stats.sample('lake', performance.now() - now)
     previous = now
     last.copy(vp)
   }

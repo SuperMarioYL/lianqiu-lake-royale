@@ -88,9 +88,10 @@ export function createWorldServer({ now = Date.now, grace = 15000, fill = true }
         .end(JSON.stringify({ lan, addresses }))
     }
     if (path === '/') path = '/index.html'
-    const type = types[path.split('.').at(-1)]
+    const paving = path === '/generated/paving.bin'
+    const type = paving ? 'application/octet-stream' : types[path.split('.').at(-1)]
     if (
-      !Object.hasOwn(types, path.split('.').at(-1)) ||
+      (!paving && !Object.hasOwn(types, path.split('.').at(-1))) ||
       !/^\/[a-zA-Z0-9_./-]+$/.test(path) ||
       path.includes('..')
     )
@@ -110,6 +111,7 @@ export function createWorldServer({ now = Date.now, grace = 15000, fill = true }
       // keeping live iteration on the same URLs.
       const tag = 'W/"' + info.size.toString(16) + '-' + info.mtimeMs.toString(16) + '"'
       res.setHeader('ETag', tag)
+      if (paving) res.setHeader('Content-Encoding', 'gzip')
       if (req.headers['if-none-match'] === tag) return res.writeHead(304).end()
       const file = req.method === 'HEAD' ? undefined : await readFile(url)
       res.writeHead(200, { 'Content-Type': type, 'Content-Length': file?.length ?? info.size }).end(file)

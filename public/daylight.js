@@ -1,10 +1,11 @@
+import { dusk } from './sky-state.js'
 import * as T from 'three'
 import { rain, wetness } from './rainlight.js'
 import { finishes } from './surfaces.js'
 
 // The sky, directional source, atmospheric scattering and water share the
 // same azimuth. Time is Beijing civil time; hour presets are for the tour.
-export const dusk = { value: 0 }
+export { dusk }
 export const amber = { value: 0 }
 export const sunDirection = { value: new T.Vector3(0.47, 0.63, -0.69).normalize() }
 export const skyShift = { value: 0 }

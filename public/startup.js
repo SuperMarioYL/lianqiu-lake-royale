@@ -47,3 +47,67 @@ export class StartupBudget {
     return this.until.size > 0 && !this.loading && now - this.lastInput > quietTime && !interacting
   }
 }
+
+// Only one build may own the canvas. A cancelled request stops publishing
+// immediately, even if e.g. a shader compilation still has to drain.
+export class SceneSlot {
+  pending = Promise.resolve()
+
+  load(build) {
+    this.cancel()
+    const controller = new AbortController()
+    this.controller = controller
+    const { signal } = controller
+    const task = this.pending.then(async () => {
+      signal.throwIfAborted()
+      const scene = await build(signal)
+      if (signal.aborted) {
+        scene.dispose()
+        signal.throwIfAborted()
+      }
+      return scene
+    })
+    const done = () => {
+      if (this.controller === controller) this.controller = null
+    }
+    this.pending = task.then(done, done)
+    return task
+  }
+
+  cancel() {
+    this.controller?.abort()
+  }
+}
+
+// Yield a browser task, not just a microtask. Short batches may run together.
+export function buildBudget(signal) {
+  let deadline = performance.now() + 12
+  return async function checkpoint(force = false) {
+    signal.throwIfAborted()
+    if (!force && performance.now() < deadline) return
+    if (globalThis.scheduler?.yield) await scheduler.yield()
+    else await new Promise((resolve) => setTimeout(resolve, 0))
+    signal.throwIfAborted()
+    deadline = performance.now() + 12
+  }
+}
+
+// Resources outlive an individual match. Only the owning renderer and its
+// private targets belong here, never avatar attributes shared with the lobby.
+export class SceneResources {
+  entries = []
+  disposed = false
+
+  own = (resource) => {
+    if (this.disposed) resource.dispose()
+    else this.entries.push(resource)
+    return resource
+  }
+
+  dispose = () => {
+    if (this.disposed) return
+    this.disposed = true
+    for (const resource of this.entries.reverse()) resource.dispose()
+    this.entries.length = 0
+  }
+}

@@ -779,13 +779,14 @@ function crate(parts, { x, z, w, h, d, base }) {
   }
 }
 
-export function buildGarden(scene, obstacles) {
+export async function buildGarden(scene, obstacles, checkpoint) {
   const time = { value: 0 }
   const parts = batches(time)
   const ground = understory(obstacles, time, random(736))
   // Every rigid object uses the base assigned to its collision footprint.
   // Only independent plants and ground decals sample the terrain again.
-  for (const object of obstacles) {
+  for (const [i, object] of obstacles.entries()) {
+    if (i % 32 === 0) await checkpoint()
     const { x, z, w, d } = object
     const rand = random(Math.round(x * 59553 + z * 12407))
     switch (object.kind) {
@@ -815,7 +816,9 @@ export function buildGarden(scene, obstacles) {
     parts.shadow(x, z, w * 1.4 + 0.92, d * 1.4 + 0.92)
   }
   const showFloodplain = floodplain(scene, parts, random(370))
+  await checkpoint()
   const limitRange = parts.mount(scene)
+  await checkpoint()
   const showDetails = ground.mount(scene)
   // Populate the static environment capture before the first camera update.
   const initial = { position: vec(0, 4, 27) }

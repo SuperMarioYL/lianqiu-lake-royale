@@ -1,3 +1,4 @@
+import { stats } from './performance.js'
 import * as T from 'three'
 import { characters } from './characters.js'
 import { createRig } from './runner-rig.js'
@@ -61,21 +62,12 @@ function createStage(canvas, portraits) {
     rig.root.rotation.y = angle
     renderer.render(scene, camera)
   }
-  renderer.setSize(192, 192, false)
-  camera.position.set(0, 1.65, 2.37)
-  for (const [id, portrait] of portraits) {
-    // The drake's entire head is wider than the other portraits.
-    camera.fov = id === 'dragon' ? 26 : id === 'frog' ? 19 : 16.5
-    camera.lookAt(0, id === 'dragon' ? 1.36 : 1.565, 0)
-    camera.updateProjectionMatrix()
-    render(id, Math.PI - 0.14, 0)
-    portrait.getContext('2d').drawImage(canvas, 0, 0)
-  }
-
-  scene.add(podium())
-  camera.position.set(0, 1.34, 4.92)
-  camera.lookAt(0, 0.88, 0)
-  return (id, angle, time, dt, speed) => {
+  const stand = podium()
+  scene.add(stand)
+  // Render at most one icon per idle frame with the existing WebGL context.
+  // Restore the live pose before presenting the canvas to the browser.
+  const pending = Array.from(portraits)
+  function draw(id, angle, time, dt, speed, idle) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
@@ -83,11 +75,40 @@ function createStage(canvas, portraits) {
     const width = Math.round(w * scale),
       height = Math.round(h * scale)
     if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
+    if (idle && pending.length) {
+      const [key, portrait] = pending.shift()
+      if (width < 192 || height < 192) renderer.setSize(192, 192, false)
+      renderer.setViewport(0, canvas.height - 192, 192, 192)
+      stand.visible = false
+      camera.aspect = 1
+      camera.position.set(0, 1.65, 2.37)
+      camera.fov = key === 'dragon' ? 26 : key === 'frog' ? 19 : 16.5
+      camera.lookAt(0, key === 'dragon' ? 1.36 : 1.565, 0)
+      camera.updateProjectionMatrix()
+      render(key, Math.PI - 0.14, 0)
+      portrait.getContext('2d').drawImage(canvas, 0, 0, 192, 192, 0, 0, 192, 192)
+      stand.visible = true
+      if (width < 192 || height < 192) renderer.setSize(width, height, false)
+      else renderer.setViewport(0, 0, width, height)
+    }
+    camera.position.set(0, 1.34, 4.92)
+    camera.lookAt(0, 0.88, 0)
     camera.aspect = w / h
     camera.fov = 26.3 * Math.max(1, 0.62 / camera.aspect)
     camera.updateProjectionMatrix()
     render(id, angle, time, dt, speed)
   }
+  function dispose() {
+    key.shadow.dispose()
+    stand.traverse((part) => {
+      if (part.isMesh) {
+        part.geometry.dispose()
+        part.material.dispose()
+      }
+    })
+    renderer.dispose()
+  }
+  return { draw, pending, dispose }
 }
 
 export function characterPicker(selected, onChange) {
@@ -163,12 +184,18 @@ export function characterPicker(selected, onChange) {
     target += Math.PI
     dirty = true
   }
-  new ResizeObserver(() => {
+  const redraw = () => {
     dirty = true
-  }).observe(canvas)
-  canvas.addEventListener('webglcontextrestored', () => {
-    dirty = true
-  })
+  }
+  const observer = new ResizeObserver(redraw)
+  observer.observe(canvas)
+  canvas.addEventListener('webglcontextrestored', redraw)
+  function dispose() {
+    observer.disconnect()
+    canvas.removeEventListener('webglcontextrestored', redraw)
+    stage?.dispose()
+    stage = null
+  }
   function draw(time) {
     if (stage === undefined) {
       stage = createStage(canvas, portraits)
@@ -178,7 +205,9 @@ export function characterPicker(selected, onChange) {
         for (const portrait of portraits.values()) portrait.hidden = true
       }
     }
-    if (!stage || (!dirty && ((!walking && !settleUntil) || time - last < 1000 / 45))) return
+    if (!stage) return
+    const icon = !dirty && stage.pending.length > 0 && !(drag && turn.hasPointerCapture(drag.id))
+    if (!dirty && !icon && ((!walking && !settleUntil) || time - last < 1000 / 45)) return
     if (settleUntil && time >= settleUntil) {
       settleUntil = 0
       target = front
@@ -186,15 +215,17 @@ export function characterPicker(selected, onChange) {
     const dt = Math.min(0.09, (time - last) / 1000)
     angle = reduced.matches ? target : T.MathUtils.damp(angle, target, 14, dt)
     if (Math.abs(target - angle) < 0.003) angle = target
-    stage(
+    stage.draw(
       selected,
       angle,
       reduced.matches && !walking ? 0 : time / 1000,
       dt,
       walking ? 4 : settleUntil ? 0 : null,
+      icon,
     )
+    if (stats && !stats.marks.character) stats.mark('character')
     last = time
     dirty = angle !== target
   }
-  return { draw }
+  return { draw, dispose }
 }

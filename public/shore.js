@@ -253,7 +253,7 @@ function wildflowers() {
 
 // Vary the bank profile along the waterline. Vertical masonry around the
 // landings transitions to a planted, boulder-lined slope on each reach.
-function revetment(scene, water, shoreline, details, buildings) {
+async function revetment(scene, water, shoreline, details, buildings, checkpoint) {
   const stoneSurface = weathered(water)
   let edge
   const finishEdge = () => {
@@ -286,6 +286,7 @@ function revetment(scene, water, shoreline, details, buildings) {
   const at = (i) => shoreline[(i + shoreline.length) % shoreline.length]
   for (let i = 0; i < shoreline.length; i++) {
     if (i % 56 === 0) {
+      await checkpoint()
       finishEdge()
       edge = new Kit('练秋湖 · 水边石台与栏杆')
     }
@@ -532,9 +533,11 @@ function revetment(scene, water, shoreline, details, buildings) {
   finishEdge()
 }
 
-export function buildShore(scene, { quality = 'medium', buildings = [] } = {}) {
-  const water = addWaterfront(scene, buildings)
+export async function buildShore(scene, { quality, buildings, paving, checkpoint, own }) {
+  const water = addWaterfront(scene, buildings, paving)
+  own(water.lake)
   water.setQuality(quality)
+  await checkpoint()
   const details = detailRange()
   const lamps = new T.MeshBasicMaterial({ side: T.DoubleSide })
   const amber = new T.Color(0xffcf91)
@@ -551,7 +554,7 @@ export function buildShore(scene, { quality = 'medium', buildings = [] } = {}) {
     const [x, z] = outline[0],
       [u, v] = outline[1]
     if (isLake((x + u) / 2 - (v - z) * 0.05, (z + v) / 2 + (u - x) * 0.05)) outline.reverse()
-    revetment(scene, water, outline, details, buildings)
+    await revetment(scene, water, outline, details, buildings, checkpoint)
   }
   addStops(scene, lamps)
   addCrossings(scene, details, lamps)
